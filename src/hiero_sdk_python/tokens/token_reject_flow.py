@@ -73,6 +73,13 @@ def _validate_nft(nft: NftId) -> None:
         raise ValueError("NFT serial_number must be a positive integer")
 
 
+def _validate_owner(owner_id: AccountId) -> None:
+    """Require a numeric owner supported by both rejection and dissociation."""
+    _require_type(owner_id, AccountId, "owner_id")
+    if owner_id.alias_key is not None or owner_id.evm_address is not None:
+        raise ValueError("owner_id must be a numeric AccountId without an alias or EVM address")
+
+
 class TokenRejectFlow:
     """
     Reject tokens, then dissociate their relationships.
@@ -82,6 +89,9 @@ class TokenRejectFlow:
 
     For NFT collections, reject all serials held by the owner to empty the
     relationship before dissociation.
+
+    The owner must be a numeric AccountId. Key aliases and EVM addresses are
+    rejected before submission because dissociation requires a numeric ID.
     """
 
     def __init__(self) -> None:
@@ -107,15 +117,16 @@ class TokenRejectFlow:
         The same account is used for the subsequent token dissociation.
 
         Args:
-            owner_id (AccountId): The owner account ID.
+            owner_id (AccountId): The numeric owner account ID, without a key alias or EVM address.
 
         Returns:
             TokenRejectFlow: Flow instance for method chaining.
 
         Raises:
             TypeError: If owner_id is not an AccountId instance.
+            ValueError: If owner_id contains a key alias or EVM address, even when its account number is populated.
         """
-        _require_type(owner_id, AccountId, "owner_id")
+        _validate_owner(owner_id)
         self.owner_id = owner_id
         return self
 
@@ -386,9 +397,10 @@ class TokenRejectFlow:
         Raises:
             TypeError: If an input has an invalid type or a signing callback
             returns a value other than bytes.
-            ValueError: If owner_id is missing, no token or NFT IDs are
-            supplied, an NFT serial number is invalid, explicit node IDs
-            are empty, or required freezing information is unavailable.
+            ValueError: If owner_id is missing or contains a key alias or EVM
+            address, no token or NFT IDs are supplied, an NFT serial number
+            is invalid, explicit node IDs are empty, or required freezing
+            information is unavailable.
             PrecheckError: If a transaction or receipt query fails with a
             non-retryable precheck status.
             ReceiptStatusError: If either transaction's receipt has a status
@@ -399,7 +411,7 @@ class TokenRejectFlow:
         _require_type(client, Client, "client")
         if self.owner_id is None:
             raise ValueError("owner_id is required")
-        _require_type(self.owner_id, AccountId, "owner_id")
+        _validate_owner(self.owner_id)
         owner_id = self.owner_id
 
         # Revalidate and snapshot public, mutable inputs before submitting
