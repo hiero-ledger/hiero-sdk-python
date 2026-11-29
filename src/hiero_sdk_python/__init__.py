@@ -5,6 +5,7 @@ from .account.account_create_transaction import AccountCreateTransaction
 from .account.account_delete_transaction import AccountDeleteTransaction
 from .account.account_id import AccountId
 from .account.account_info import AccountInfo
+from .account.account_info_flow import AccountInfoFlow
 from .account.account_mirror_node_balance import MirrorNodeAccountBalance
 from .account.account_records_query import AccountRecordsQuery
 from .account.account_update_transaction import AccountUpdateTransaction
@@ -196,6 +197,7 @@ __all__ = [
     "AccountCreateTransaction",
     "AccountUpdateTransaction",
     "AccountInfo",
+    "AccountInfoFlow",
     "AccountDeleteTransaction",
     "AccountAllowanceApproveTransaction",
     "AccountAllowanceDeleteTransaction",
