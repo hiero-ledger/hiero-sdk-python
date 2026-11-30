@@ -35,6 +35,6 @@ def test_build_account_info_response_handles_missing_alias_ledger_and_nonce():
     assert response.ethereumNonce == "0"
 
     serialized = parse_result(response)
-    assert "aliasKey" not in serialized
+    assert serialized["aliasKey"] is None
     assert "ledgerId" not in serialized
     assert serialized["ethereumNonce"] == "0"
