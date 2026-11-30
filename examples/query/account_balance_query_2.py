@@ -3,13 +3,14 @@
 
 """
 
-Example: Use MirrorNodeAccountBalanceQuery to retrieve an account's.
+Example: Use MirrorNodeAccountTokenBalanceQuery to retrieve an account's.
 
 HBAR and token balances, including minting NFTs to the account.
 """
 
 import os
 import sys
+import time
 
 from hiero_sdk_python import (
     AccountCreateTransaction,
@@ -23,13 +24,35 @@ from hiero_sdk_python import (
     TokenMintTransaction,
     TokenType,
 )
-
-# from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
-from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
+from hiero_sdk_python.query.mirror_node_token_balance_query import MirrorNodeTokenBalanceQuery
 from hiero_sdk_python.tokens.token_id import TokenId
 
 
 key_type = os.getenv("KEY_TYPE", "ecdsa")
+
+
+def wait_for_token_balance(
+    client: Client,
+    account_id: AccountId,
+    token_id: TokenId,
+    expected_balance: int,
+    timeout: int = 30,
+    interval: int = 2,
+):
+    """Wait until the Mirror Node reports the expected token balance."""
+    start_time = time.monotonic()
+
+    while time.monotonic() - start_time < timeout:
+        token_balance = MirrorNodeTokenBalanceQuery(account_id, token_id).execute(client)
+
+        if token_balance.balance == expected_balance:
+            return token_balance
+
+        time.sleep(interval)
+
+    raise TimeoutError(
+        f"Token balance for account {account_id} did not reach {expected_balance} within {timeout} seconds."
+    )
 
 
 def setup_client():
@@ -98,14 +121,14 @@ def create_and_mint_token(treasury_account_id, treasury_account_key, client):
 
 
 def get_account_balance(client: Client, account_id: AccountId):
-    """Get account balance using MirrorNodeAccountBalanceQuery."""
-    print(f"Retrieving account balance for account id: {account_id}  ...")
+    """Get account balance using MirrorNodeTokenBalanceQuery."""
+    print(f"Retrieving token balance for account id: {account_id}  ...")
     try:
-        # Use MirrorNodeAccountBalanceQuery to get the account balance
-        account_balance = MirrorNodeAccountBalanceQuery(account_id).execute(client)
-        print("✅ Account balance retrieved successfully!")
-        # Print account balance with account_id context
-        print(f"💰 HBAR Balance for {account_id}: {account_balance.hbars} hbars")
+        # Use MirrorNodeTokenBalanceQuery to get the token balance
+        account_balance = MirrorNodeTokenBalanceQuery(account_id).execute(client)
+        print("✅ Token balance retrieved successfully!")
+        # Print token balance with account_id context
+        print(f"💰 Token Balance for {account_id}: {account_balance.token_balances}")
         # Alternatively, you can use: print(account_balance)
         return account_balance
     except (ValueError, TypeError, RuntimeError, ConnectionError) as error:
@@ -118,11 +141,12 @@ def compare_token_balances(client, treasury_id: AccountId, receiver_id: AccountI
     """Compare token balances between two accounts."""
     print(f"\n🔎 Comparing token balances for Token ID {token_id} between accounts {treasury_id} and {receiver_id}...")
     # retrieve balances for both accounts
-    treasury_balance = get_account_balance(client, treasury_id)
-    receiver_balance = get_account_balance(client, receiver_id)
-    # extract token balances
-    treasury_token_balance = treasury_balance.token_balances.get(token_id, 0)
-    receiver_token_balance = receiver_balance.token_balances.get(token_id, 0)
+    treasury_balance = MirrorNodeTokenBalanceQuery(treasury_id, token_id).execute(client)
+
+    receiver_balance = MirrorNodeTokenBalanceQuery(receiver_id, token_id).execute(client)
+
+    treasury_token_balance = treasury_balance.balance
+    receiver_token_balance = receiver_balance.balance
     # print results
     print(f"🏷️ Token balance for Treasury ({treasury_id}): {treasury_token_balance}")
     print(f"🏷️ Token balance for Receiver ({receiver_id}): {receiver_token_balance}")
