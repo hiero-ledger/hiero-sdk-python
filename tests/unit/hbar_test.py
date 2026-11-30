@@ -62,6 +62,9 @@ def test_constructor_with_tinybar_unit():
     assert hbar3.to_tinybars() == 50
     assert hbar3.to_hbars() == 0.0000005
 
+    hbar4 = Hbar(Decimal("9007199254740993"), unit=HbarUnit.TINYBAR)
+    assert hbar4.to_tinybars() == 9_007_199_254_740_993
+
 
 def test_constructor_with_unit():
     """Test creation directly in tinybars."""
