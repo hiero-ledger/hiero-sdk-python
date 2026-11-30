@@ -41,13 +41,14 @@ def wait_for_token_balance(
     token_id: TokenId,
     expected_balance: int,
     *,
-    associated: bool,
+    associated: bool = True,
     timeout: float = 30.0,
 ) -> int:
     """Wait for mirror node to report expected token state."""
     query = MirrorNodeTokenBalanceQuery(account_id, token_id)
     deadline = time.monotonic() + timeout
     last_balance = None
+    last_error = None
 
     while True:
         remaining = deadline - time.monotonic()

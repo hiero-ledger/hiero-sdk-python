@@ -56,7 +56,7 @@ def test_reject_flow_returns_assets_and_removes_relationships(env):
     )
     treasury_before = {
         fungible: _wait_for_token_balance(env, env.operator_id, fungible, 1000),
-        collection: _wait_for_token_balance(env, env.operator_id, collection, nfts),
+        collection: _wait_for_token_balance(env, env.operator_id, collection, len(nfts)),
     }
     transfer = (
         TransferTransaction()
