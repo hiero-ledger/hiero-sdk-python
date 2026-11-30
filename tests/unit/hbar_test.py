@@ -54,6 +54,14 @@ def test_constructor_with_tinybar_unit():
     assert hbar1.to_tinybars() == 50
     assert hbar1.to_hbars() == 0.0000005
 
+    hbar2 = Hbar(50.0, unit=HbarUnit.TINYBAR)
+    assert hbar2.to_tinybars() == 50
+    assert hbar2.to_hbars() == 0.0000005
+
+    hbar3 = Hbar(Decimal("50.0"), unit=HbarUnit.TINYBAR)
+    assert hbar3.to_tinybars() == 50
+    assert hbar3.to_hbars() == 0.0000005
+
 
 def test_constructor_with_unit():
     """Test creation directly in tinybars."""
@@ -113,6 +121,14 @@ def test_from_string():
     assert Hbar.from_string("-1.5 mℏ").to_tinybars() == -150_000
     assert Hbar.from_string("+3").to_tinybars() == 300_000_000
     assert Hbar.from_string("-3").to_tinybars() == -300_000_000
+    assert Hbar.from_string("5000", HbarUnit.TINYBAR).to_tinybars() == 5000
+    assert Hbar.from_string("5000 tℏ").to_tinybars() == 5000
+
+
+def test_from_string_fractional_tinybar():
+    """Test creation of HBAR from a fractional tinybar string."""
+    with pytest.raises(ValueError, match="Fractional tinybar value not allowed"):
+        Hbar.from_string("1.5 tℏ")
 
 
 def test_to_tinybars_preserves_large_integer_values():
@@ -157,6 +173,8 @@ def test_from_string_invalid(invalid_str):
 def test_creation_using_of_method():
     """Test creation of HBAR using of method"""
     assert Hbar.of(50, HbarUnit.TINYBAR).to_tinybars() == 50
+    assert Hbar.of(50.0, HbarUnit.TINYBAR).to_tinybars() == 50
+    assert Hbar.of(Decimal("50.0"), HbarUnit.TINYBAR).to_tinybars() == 50
     assert Hbar.of(50, HbarUnit.HBAR).to_tinybars() == 5_000_000_000
     assert Hbar.of(50, HbarUnit.MICROBAR).to_tinybars() == 5000
     assert Hbar.of(50, HbarUnit.MILLIBAR).to_tinybars() == 5_000_000
