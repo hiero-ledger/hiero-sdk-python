@@ -6,6 +6,7 @@ import pytest
 
 from hiero_sdk_python.account.account_info import AccountInfo
 from hiero_sdk_python.crypto.private_key import PrivateKey
+from hiero_sdk_python.hapi.services.crypto_get_info_pb2 import CryptoGetInfoResponse
 from tck.handlers.account import _build_account_info_response
 from tck.handlers.registry import parse_result
 from tck.util.key_utils import key_to_string
@@ -28,13 +29,14 @@ def test_build_account_info_response_maps_alias_ledger_id_and_ethereum_nonce():
 
 def test_build_account_info_response_handles_missing_alias_ledger_and_nonce():
     """Missing optional values should not raise and should retain TCK defaults."""
-    response = _build_account_info_response(AccountInfo())
+    info = AccountInfo._from_proto(CryptoGetInfoResponse.AccountInfo())
+    response = _build_account_info_response(info)
 
     assert response.aliasKey is None
-    assert response.ledgerId is None
+    assert response.ledgerId == ""
     assert response.ethereumNonce == "0"
 
     serialized = parse_result(response)
     assert serialized["aliasKey"] is None
-    assert "ledgerId" not in serialized
+    assert serialized["ledgerId"] == ""
     assert serialized["ethereumNonce"] == "0"
