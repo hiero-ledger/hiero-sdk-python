@@ -7,13 +7,14 @@ uv run examples/tokens/token_reject_flow.py
 from __future__ import annotations
 
 import sys
+import time
 
 from hiero_sdk_python import (
     AccountCreateTransaction,
     AccountId,
-    AccountInfoQuery,
     Client,
     Hbar,
+    MirrorNodeTokenBalanceQuery,
     NftId,
     PrivateKey,
     ResponseCode,
@@ -27,10 +28,52 @@ from hiero_sdk_python import (
     TokenType,
     TransferTransaction,
 )
+from hiero_sdk_python.exceptions import PrecheckError
 
 
 INITIAL_SUPPLY = 100
 TRANSFER_AMOUNT = 10
+
+
+def wait_for_token_balance(
+    client: Client,
+    account_id: AccountId,
+    token_id: TokenId,
+    expected_balance: int,
+    *,
+    associated: bool,
+    timeout: float = 30.0,
+) -> int:
+    """Wait for mirror node to report expected token state."""
+    query = MirrorNodeTokenBalanceQuery(account_id, token_id)
+    deadline = time.monotonic() + timeout
+    last_balance = None
+
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        try:
+            last_balance = query.execute(client, timeout=min(5.0, remaining))
+        except PrecheckError as error:
+            # Newly created account may not yet appear on mirror node.
+            if error.status != ResponseCode.INVALID_ACCOUNT_ID:
+                raise
+            last_error = error
+        else:
+            last_error = None
+            if last_balance.balance == expected_balance and last_balance.associated is associated:
+                return last_balance.balance
+
+        remaining = deadline - time.monotonic()
+        if remaining > 0:
+            time.sleep(min(1.0, remaining))
+
+    raise TimeoutError(
+        f"Mirror node did not report balance={expected_balance}, "
+        f"associated={associated} for account {account_id}, "
+        f"token {token_id}. Last result: {last_balance}"
+    ) from last_error
 
 
 def create_account(client: Client) -> tuple[AccountId, PrivateKey]:
@@ -107,12 +150,6 @@ def create_nfts(client: Client, treasury_id: AccountId, treasury_key: PrivateKey
     return collection_id, nft_ids
 
 
-def get_token_balances(client: Client, account_id: AccountId) -> dict[TokenId, int]:
-    """Read balances and association membership from the account's relationships."""
-    info = AccountInfoQuery().set_account_id(account_id).execute(client)
-    return {relationship.token_id: relationship.balance for relationship in info.token_relationships}
-
-
 def main() -> None:
     """Set up both token types, reject them in one flow and verify the result."""
     client = Client.from_env()
@@ -138,10 +175,11 @@ def main() -> None:
             .execute(client, validate_status=True)
         )
 
-        treasury_before = get_token_balances(client, treasury_id)
         expected_balances = {fungible_id: INITIAL_SUPPLY, collection_id: len(nft_ids)}
-        if treasury_before != expected_balances:
-            raise RuntimeError(f"Unexpected initial treasury balances: {treasury_before}")
+        treasury_before = {
+            token_id: wait_for_token_balance(client, treasury_id, token_id, expected_balance)
+            for token_id, expected_balance in expected_balances.items()
+        }
 
         transfer = (
             TransferTransaction()
@@ -152,36 +190,30 @@ def main() -> None:
             transfer.add_nft_transfer(nft_id, treasury_id, owner_id)
         transfer.freeze_with(client).sign(treasury_key).execute(client, validate_status=True)
 
-        owner_before = get_token_balances(client, owner_id)
-        if owner_before != {fungible_id: TRANSFER_AMOUNT, collection_id: len(nft_ids)}:
-            raise RuntimeError(f"Unexpected owner balances before rejection: {owner_before}")
+        for token_id, expected_balance in ((fungible_id, TRANSFER_AMOUNT), (collection_id, len(nft_ids))):
+            wait_for_token_balance(client, owner_id, token_id, expected_balance)
         print(f"\nBefore rejection, the owner holds {TRANSFER_AMOUNT} fungible tokens and {len(nft_ids)} NFTs.")
 
-        # Reject every NFT held by the owner so the collection can be dissociated.
-        # Flow derives the collection's token ID from these NFTs and includes it only once in the dissociation transaction.
+        # Reject every NFT held by the owner so the collection can be dissociated. Flow derives the collection's token ID from these NFTs and includes it only once in the dissociation transaction.
         flow = TokenRejectFlow().set_owner_id(owner_id).add_token_id(fungible_id)
         for nft_id in nft_ids:
             flow.add_nft_id(nft_id)
 
-        # Owner's signature authorizes both rejection and dissociation.
-        # execute() waits for both transactions and returns the rejection receipt.
+        # Owner's signature authorizes both rejection and dissociation. execute() waits for both transactions and returns the rejection receipt.
         receipt = flow.freeze_with(client).sign(owner_key).execute(client)
         print(f"Reject flow completed with status: {ResponseCode(receipt.status).name}")
 
-        treasury_after = get_token_balances(client, treasury_id)
-        if treasury_after != treasury_before:
-            raise RuntimeError(f"Treasury balances were not restored: {treasury_after}")
+        for token_id, expected_balance in treasury_before.items():
+            wait_for_token_balance(client, treasury_id, token_id, expected_balance)
 
         for nft_id in nft_ids:
             nft_info = TokenNftInfoQuery().set_nft_id(nft_id).execute(client)
             if nft_info.account_id != treasury_id:
                 raise RuntimeError(f"NFT {nft_id} did not return to the treasury")
 
-        # Absent relationship confirms dissociation, a zero balance alone does not.
-        owner_after = get_token_balances(client, owner_id)
+        # Confirm both relationships are removed, including any zero-balance relationships.
         for token_id in (fungible_id, collection_id):
-            if token_id in owner_after:
-                raise RuntimeError(f"Owner is still associated with token {token_id}")
+            wait_for_token_balance(client, owner_id, token_id, 0, associated=False)
 
         print(f"Verified: treasury balances restored to {INITIAL_SUPPLY} fungible tokens and {len(nft_ids)} NFTs.")
         print("Verified: each NFT belongs to the treasury and both owner token relationships are removed.")

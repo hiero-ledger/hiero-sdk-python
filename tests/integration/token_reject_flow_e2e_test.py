@@ -3,8 +3,7 @@ from __future__ import annotations
 import pytest
 
 from hiero_sdk_python import (
-    AccountInfoQuery,
-    CryptoGetAccountBalanceQuery,
+    MirrorNodeTokenBalanceQuery,
     NftId,
     ResponseCode,
     TokenAssociateTransaction,
@@ -13,7 +12,19 @@ from hiero_sdk_python import (
     TokenRejectFlow,
     TransferTransaction,
 )
-from tests.integration.utils import create_fungible_token, create_nft_token
+from tests.integration.utils import create_fungible_token, create_nft_token, wait_for_mirror_node
+
+
+def _wait_for_token_balance(env, account_id, token_id, expected_balance, *, associated=True):
+    """Wait until mirror node reports expected balance and association."""
+    query = MirrorNodeTokenBalanceQuery(account_id, token_id)
+
+    result = wait_for_mirror_node(
+        fn=lambda: query.execute(env.client, timeout=5),
+        predicate=lambda balance: balance.balance == expected_balance and balance.associated is associated,
+        timeout=30,
+    )
+    return result.balance
 
 
 @pytest.mark.integration
@@ -43,7 +54,10 @@ def test_reject_flow_returns_assets_and_removes_relationships(env):
         .sign(owner.key)
         .execute(env.client, validate_status=True)
     )
-    treasury_before = CryptoGetAccountBalanceQuery(env.operator_id).execute(env.client)
+    treasury_before = {
+        fungible: _wait_for_token_balance(env, env.operator_id, fungible, 1000),
+        collection: _wait_for_token_balance(env, env.operator_id, collection, nfts),
+    }
     transfer = (
         TransferTransaction()
         .add_token_transfer(fungible, env.operator_id, -10)
@@ -54,10 +68,8 @@ def test_reject_flow_returns_assets_and_removes_relationships(env):
         transfer.add_nft_transfer(nft, env.operator_id, owner.id)
     transfer.execute(env.client, validate_status=True)
 
-    before = AccountInfoQuery(owner.id).execute(env.client)
-    balances = {relationship.token_id: relationship.balance for relationship in before.token_relationships}
-    assert balances[fungible] == 10
-    assert balances[collection] == 2
+    _wait_for_token_balance(env, owner.id, fungible, 10)
+    _wait_for_token_balance(env, owner.id, collection, len(nfts))
 
     receipt = (
         TokenRejectFlow()
@@ -70,15 +82,11 @@ def test_reject_flow_returns_assets_and_removes_relationships(env):
     )
     assert receipt.status == ResponseCode.SUCCESS
 
-    treasury_after = CryptoGetAccountBalanceQuery(env.operator_id).execute(env.client)
-    assert treasury_before.token_balances is not None
-    assert treasury_after.token_balances is not None
-    for token_id in (fungible, collection):
-        assert treasury_after.token_balances[token_id] == treasury_before.token_balances[token_id]
+    for token_id, expected_balance in treasury_before.items():
+        _wait_for_token_balance(env, env.operator_id, token_id, expected_balance)
+
     for nft in nfts:
         assert TokenNftInfoQuery(nft).execute(env.client).account_id == env.operator_id
 
-    after = AccountInfoQuery(owner.id).execute(env.client)
-    remaining = {relationship.token_id for relationship in after.token_relationships}
-    assert fungible not in remaining
-    assert collection not in remaining
+    for token_id in (fungible, collection):
+        _wait_for_token_balance(env, owner.id, token_id, 0, associated=False)
