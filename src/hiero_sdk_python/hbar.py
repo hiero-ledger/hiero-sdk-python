@@ -48,7 +48,7 @@ class Hbar:
             raise ValueError("Hbar amount must be finite")
 
         if unit == HbarUnit.TINYBAR:
-            if not isinstance(amount, int):
+            if amount != int(amount):
                 raise ValueError("Fractional tinybar value not allowed")
             self._amount_in_tinybar = int(amount)
             return
