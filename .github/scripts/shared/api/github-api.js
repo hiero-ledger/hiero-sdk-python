@@ -252,6 +252,28 @@ async function fetchAllComments({ github, owner, repo, issueNumber }) {
 }
 
 /**
+ * Fetches the current state of an issue from GitHub.
+ *
+ * Used to avoid deciding from a stale webhook payload snapshot when a
+ * queued workflow run finally executes.
+ *
+ * @param {object} params
+ * @param {import('@actions/github').GitHub} params.github
+ * @param {string} params.owner
+ * @param {string} params.repo
+ * @param {number} params.issueNumber
+ * @returns {Promise<object>} Current issue data from the GitHub API.
+ */
+async function getIssue({ github, owner, repo, issueNumber }) {
+  const { data } = await github.rest.issues.get({
+    owner,
+    repo,
+    issue_number: issueNumber,
+  });
+  return data;
+}
+
+/**
  * Assigns a contributor to an issue.
  *
  * @param {object} params
@@ -285,5 +307,6 @@ module.exports = {
   isRepoCollaborator,
   postIssueComment,
   fetchAllComments,
+  getIssue,
   assignIssue,
 };
