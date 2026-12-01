@@ -8,7 +8,7 @@ import pytest
 
 from hiero_sdk_python import AccountId, Client, NftId, PrivateKey, ResponseCode, TokenId, TokenRejectFlow
 from hiero_sdk_python.client.network import Network
-from hiero_sdk_python.exceptions import ReceiptStatusError
+from hiero_sdk_python.exceptions import PrecheckError, ReceiptStatusError
 from hiero_sdk_python.hapi.services.response_header_pb2 import ResponseHeader
 from hiero_sdk_python.hapi.services.response_pb2 import Response
 from hiero_sdk_python.hapi.services.transaction_contents_pb2 import SignedTransaction
@@ -120,7 +120,6 @@ def test_builders_copy_lists_and_chain():
         ("add_token_id", None, TypeError),
         ("set_nft_ids", ["0.0.1/1"], TypeError),
         ("add_nft_id", NftId(TokenId(0, 0, 1), 0), ValueError),
-        ("set_node_account_ids", [], ValueError),
         ("set_node_account_ids", ["0.0.3"], TypeError),
         ("freeze_with", None, TypeError),
         ("sign", "private key", TypeError),
@@ -137,8 +136,6 @@ def test_execution_validation_before_submission(flow_client, flow_rpc):
     """Test missing or invalid inputs prevent transaction submission."""
     with pytest.raises(ValueError, match="owner_id"):
         TokenRejectFlow().execute(flow_client)
-    with pytest.raises(ValueError, match="At least one"):
-        TokenRejectFlow().set_owner_id(AccountId(0, 0, 100)).execute(flow_client)
     with pytest.raises(TypeError, match="client"):
         make_flow().execute(None)
     flow = make_flow()
@@ -146,6 +143,27 @@ def test_execution_validation_before_submission(flow_client, flow_rpc):
     with pytest.raises(TypeError, match="token_ids"):
         flow.execute(flow_client)
     assert flow_rpc.mock_calls == [], "Invalid inputs must not reach the network"
+
+
+def test_empty_assets_raise_node_precheck_error(flow_client, flow_rpc):
+    """Submit empty rejection inputs and propagate the node's precheck error."""
+    flow_rpc.rejectToken.return_value = ResponseProto(
+        nodeTransactionPrecheckCode=ResponseCode.EMPTY_TOKEN_REFERENCE_LIST,
+    )
+    flow = TokenRejectFlow().set_owner_id(AccountId(0, 0, 100))
+
+    with pytest.raises(PrecheckError) as caught:
+        flow.execute(flow_client)
+
+    assert caught.value.status == ResponseCode.EMPTY_TOKEN_REFERENCE_LIST
+    flow_rpc.rejectToken.assert_called_once()
+    flow_rpc.getTransactionReceipts.assert_not_called()
+    flow_rpc.dissociateTokens.assert_not_called()
+
+    signed = SignedTransaction.FromString(flow_rpc.rejectToken.call_args.args[0].signedTransactionBytes)
+    body = TransactionBody.FromString(signed.bodyBytes)
+    assert body.HasField("tokenReject")
+    assert len(body.tokenReject.rejections) == 0
 
 
 @pytest.mark.parametrize("account_num", [0, 100])
@@ -214,7 +232,7 @@ def test_invalid_signer_and_missing_operator(mock_client):
 
 @pytest.mark.parametrize("signing", ["private", "callback", "operator", "none"])
 @pytest.mark.parametrize("explicit_freeze", [True, False])
-@pytest.mark.parametrize("explicit_nodes", [True, False])
+@pytest.mark.parametrize("explicit_nodes", [None, [], [AccountId(0, 0, 4)]], ids=["unset", "empty", "explicit"])
 def test_execution_configuration_and_receipt(flow_client, flow_rpc, signing, explicit_freeze, explicit_nodes):
     """
     Test rejection precedes dissociation and both transactions receive the configured nodes, freezing client and signer.
@@ -225,9 +243,9 @@ def test_execution_configuration_and_receipt(flow_client, flow_rpc, signing, exp
     flow = make_flow().set_nft_ids([NftId(collection, 1), NftId(collection, 2)])
 
     # Override the first default node to detect ignored node selection.
-    expected_nodes = [AccountId(0, 0, 4)] if explicit_nodes else [AccountId(0, 0, 3), AccountId(0, 0, 4)]
-    if explicit_nodes:
-        flow.set_node_account_ids(expected_nodes)
+    expected_nodes = explicit_nodes or [AccountId(0, 0, 3), AccountId(0, 0, 4)]
+    if explicit_nodes is not None:
+        flow.set_node_account_ids(explicit_nodes)
     execution_client = flow_client
     if explicit_freeze:
         flow.freeze_with(flow_client)

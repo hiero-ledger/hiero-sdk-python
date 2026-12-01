@@ -216,7 +216,7 @@ class TokenRejectFlow:
         """
         Sets the node account IDs used by both inner transactions.
 
-        Stores a shallow copy of the supplied list. Passing None clears
+        Stores a shallow copy of the supplied list. Passing None or empty list clears
         the explicit node selection and uses the freezing client's defaults.
 
         Args:
@@ -226,18 +226,12 @@ class TokenRejectFlow:
         Returns:
             TokenRejectFlow: Flow instance for method chaining.
 
-        Raises:
-            TypeError: If a non-None value is not a list or contains an
-            element that is not an AccountId instance.
-            ValueError: If the supplied list is empty.
         """
         if node_account_ids is None:
             self.node_account_ids = None
             return self
 
         values = _copy_list(node_account_ids, AccountId, "node_account_ids")
-        if not values:
-            raise ValueError("node_account_ids must not be empty")
         self.node_account_ids = values
         return self
 
@@ -356,15 +350,11 @@ class TokenRejectFlow:
         Raises:
             TypeError: If node_account_ids is not a list of AccountId instances
             or the signing callback returns a value other than bytes.
-
-            ValueError: If node_account_ids is empty or the transaction cannot
-            resolve the information required for freezing.
         """
         if self.node_account_ids is not None:
             nodes = _copy_list(self.node_account_ids, AccountId, "node_account_ids")
-            if not nodes:
-                raise ValueError("node_account_ids must not be empty")
-            transaction.set_node_account_ids(nodes)
+            if nodes:
+                transaction.set_node_account_ids(nodes)
         transaction.freeze_with(self._freeze_with_client or client)
         if self._sign_private_key is not None:
             transaction.sign(self._sign_private_key)
@@ -398,11 +388,10 @@ class TokenRejectFlow:
             TypeError: If an input has an invalid type or a signing callback
             returns a value other than bytes.
             ValueError: If owner_id is missing or contains a key alias or EVM
-            address, no token or NFT IDs are supplied, an NFT serial number
-            is invalid, explicit node IDs are empty, or required freezing
-            information is unavailable.
+            address, an NFT serial number is invalid or required freezing information is unavailable.
             PrecheckError: If a transaction or receipt query fails with a
-            non-retryable precheck status.
+            non-retryable precheck status, including EMPTY_TOKEN_REFERENCE_LIST
+            when neither token IDs nor NFT IDs are supplied.
             ReceiptStatusError: If either transaction's receipt has a status
             other than SUCCESS.
             MaxAttemptsError: If an operation exhausts its retry attempts
@@ -419,9 +408,6 @@ class TokenRejectFlow:
         nft_ids = _copy_list(self.nft_ids, NftId, "nft_ids")
         for nft in nft_ids:
             _validate_nft(nft)
-
-        if not token_ids and not nft_ids:
-            raise ValueError("At least one token ID or NFT ID is required")
 
         # Entity identity is independent of the optional checksum
         unique: dict[tuple[int, int, int], TokenId] = {}
