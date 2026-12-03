@@ -1108,7 +1108,9 @@ class Transaction(_Executable):
             signed_transaction = transaction_contents_pb2.SignedTransaction(bodyBytes=transaction_proto.bodyBytes)
             if transaction_proto.HasField("sigMap"):
                 signed_transaction.sigMap.CopyFrom(transaction_proto.sigMap)
-            is_frozen = False
+                is_frozen = True
+            else:
+                is_frozen = False
 
         elif transaction_proto.signedTransactionBytes:
             try:
@@ -1170,11 +1172,17 @@ class Transaction(_Executable):
         transaction_ids: list[TransactionId] = []
         node_account_ids: list[AccountId] = []
         bodies: list[transaction_pb2.TransactionBody] = []
+        expected_is_frozen: bool | None = None
 
         for transaction_proto in transaction_list.transaction_list:
             transaction_class, transaction_body, signed_transaction, is_frozen = Transaction._process_base_transaction(
                 transaction_proto
             )
+
+            if expected_is_frozen is None:
+                expected_is_frozen = is_frozen
+            elif is_frozen != expected_is_frozen:
+                raise ValueError("TransactionList contains a mix of frozen and non-frozen transactions")
 
             transaction = transaction_class._from_protobuf(transaction_body)
 

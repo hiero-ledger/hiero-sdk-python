@@ -201,10 +201,11 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
             RuntimeError: If the transaction contains multiple chunks, since
                 scheduled transactions do not support chunking.
         """
-        if self._total_chunks > 1:
+        required_chunks = self.get_required_chunks()
+        if required_chunks > 1:
             raise RuntimeError(
                 f"Cannot schedule TopicMessageSubmitTransaction because the message "
-                f"requires {self._total_chunks} chunks (chunk size: {self.chunk_size} bytes)"
+                f"requires {required_chunks} chunks (chunk size: {self.chunk_size} bytes)"
             )
 
         return super().schedule()
@@ -213,9 +214,20 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
         """
         Builds the scheduled transaction body for this topic message submit transaction.
 
+        Raises:
+            RuntimeError: If the transaction contains multiple chunks, since
+                scheduled transactions do not support chunking.
+
         Returns:
             SchedulableTransactionBody: The built scheduled transaction body.
         """
+        required_chunks = self.get_required_chunks()
+        if required_chunks > 1:
+            raise RuntimeError(
+                f"Cannot build scheduled body for TopicMessageSubmitTransaction because the message "
+                f"requires {required_chunks} chunks (chunk size: {self.chunk_size} bytes)"
+            )
+
         consensus_submit_message_body = self._build_proto_body()
         schedulable_body = self.build_base_scheduled_body()
         schedulable_body.consensusSubmitMessage.CopyFrom(consensus_submit_message_body)
