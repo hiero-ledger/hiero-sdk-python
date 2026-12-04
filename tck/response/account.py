@@ -74,7 +74,7 @@ class GetAccountInfoResponse:
     accountMemo: str | None = None
     ownedNfts: str | None = None
     maxAutomaticTokenAssociations: str | None = None
-    aliasKey: str | None = None
+    aliasKey: str | None = field(metadata={"nullable": True}, default=None)
     ledgerId: str | None = None
     ethereumNonce: str | None = None
     hbarAllowances: list[dict] = field(default_factory=list)
