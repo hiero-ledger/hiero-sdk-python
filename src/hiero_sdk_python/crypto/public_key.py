@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import warnings
+from typing import TYPE_CHECKING
 
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import (
     ec,
@@ -16,6 +18,10 @@ from hiero_sdk_python.crypto.evm_address import EvmAddress
 from hiero_sdk_python.crypto.key import Key
 from hiero_sdk_python.hapi.services import basic_types_pb2
 from hiero_sdk_python.utils.crypto_utils import keccak256
+
+
+if TYPE_CHECKING:
+    from hiero_sdk_python.transaction.transaction import Transaction
 
 
 def _warn_ed25519_ambiguity(caller_name: str) -> None:
@@ -622,6 +628,78 @@ class PublicKey(Key):
 
         data_hash = keccak256(data)
         self._public_key.verify(signature_der, data_hash, ec.ECDSA(asym_utils.Prehashed(hashes.SHA256())))
+
+    def verify_transaction(self, transaction: Transaction) -> bool:
+        """
+        Verify that this public key has validly signed every body of a frozen transaction.
+
+        Verification rules:
+        - Reads ``transaction.signable_node_body_bytes_list``, which enforces that the
+          transaction is frozen.
+        - Returns ``False`` if ``signable_node_body_bytes_list`` is empty.
+        - For every signable body (every chunk and node entry), looks up its
+          ``SignatureMap`` in ``transaction._signature_map`` and finds all
+          ``SignaturePair`` entries whose ``pubKeyPrefix`` exactly equals
+          ``self.to_bytes_raw()``.
+        - Returns ``False`` if any body is missing a ``SignatureMap`` or has no
+          matching ``SignaturePair``.
+        - For every matching ``SignaturePair``, requires the algorithm-specific
+          ``signature`` oneof field (``"ed25519"`` for Ed25519 keys,
+          ``"ECDSA_secp256k1"`` for ECDSA keys) and verifies the signature against
+          that body's bytes via ``self.verify(signature, body_bytes)``.
+        - Returns ``False`` if the oneof field is unset or does not match this key's
+          algorithm, or if ``InvalidSignature`` is raised. Other exceptions propagate.
+        - Returns ``True`` only if every body has at least one matching pair and all
+          matching pairs verify.
+
+        Limitations:
+        - **Key policy**: Checks only this single public key's cryptographic
+          signature(s). It does not evaluate account/entity key structures, ``KeyList``
+          or threshold policies, or whether the network will authorize the transaction.
+        - **Batch inner transactions**: Inspects only the outer transaction's own
+          signable bodies and signatures. For a ``BatchTransaction``, it does not
+          inspect or verify signatures on inner transactions.
+
+        Args:
+            transaction (Transaction): The frozen transaction to verify.
+
+        Returns:
+            bool: ``True`` if every signable body has at least one matching signature
+            pair for this key and every matching pair verifies; ``False`` otherwise.
+
+        Raises:
+            Exception: If ``transaction`` is not frozen (from
+                ``transaction.signable_node_body_bytes_list``), or any unexpected
+                exception other than ``InvalidSignature`` raised during verification.
+        """
+        entries = transaction.signable_node_body_bytes_list
+        if not entries:
+            return False
+
+        public_key_bytes = self.to_bytes_raw()
+        expected_signature_field = "ed25519" if self.is_ed25519() else "ECDSA_secp256k1"
+
+        for entry in entries:
+            body_bytes = entry.signable_transaction_body_bytes
+            sig_map = transaction._signature_map.get(body_bytes)
+            if sig_map is None:
+                return False
+
+            matching_pairs = [pair for pair in sig_map.sigPair if pair.pubKeyPrefix == public_key_bytes]
+            if not matching_pairs:
+                return False
+
+            for pair in matching_pairs:
+                if pair.WhichOneof("signature") != expected_signature_field:
+                    return False
+
+                signature = getattr(pair, expected_signature_field)
+                try:
+                    self.verify(signature, body_bytes)
+                except InvalidSignature:
+                    return False
+
+        return True
 
     def __repr__(self) -> str:
         """Returns a string representation of the PublicKey."""
