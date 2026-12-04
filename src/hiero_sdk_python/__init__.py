@@ -165,6 +165,7 @@ from .tokens.token_nft_allowance import TokenNftAllowance
 from .tokens.token_nft_info import TokenNftInfo
 from .tokens.token_nft_transfer import TokenNftTransfer
 from .tokens.token_pause_transaction import TokenPauseTransaction
+from .tokens.token_reject_flow import TokenRejectFlow
 from .tokens.token_reject_transaction import TokenRejectTransaction
 from .tokens.token_relationship import TokenRelationship
 from .tokens.token_revoke_kyc_transaction import TokenRevokeKycTransaction
@@ -243,6 +244,7 @@ __all__ = [
     "TokenUnpauseTransaction",
     "TokenRevokeKycTransaction",
     "AssessedCustomFee",
+    "TokenRejectFlow",
     # Transaction
     "Transaction",
     "TransferTransaction",
