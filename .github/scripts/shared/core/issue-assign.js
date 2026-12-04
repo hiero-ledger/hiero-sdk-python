@@ -22,6 +22,7 @@
 //      • apply spam restrictions
 //      • enforce prerequisites
 //      • enforce assignment limits
+//      • refetch issue state before the final assign write
 //      • assign the issue
 
 const { CONFIG, LEVEL_KEYS } = require('../config.js');
@@ -32,6 +33,7 @@ const {
   isRepoCollaborator,
   postIssueComment,
   fetchAllComments,
+  getIssue,
   assignIssue,
 } = require('../api/github-api.js');
 
@@ -274,6 +276,48 @@ async function runAssignmentFlow({ github, context }) {
       await postIssueComment({ github, owner, repo: repoName, issueNumber, body }, 'limit warning');
       return;
     }
+  }
+
+  // Refresh the issue immediately before assignment so a queued run does not
+  // decide from a stale webhook snapshot (assignees / state / skill label).
+  let freshIssue;
+  try {
+    freshIssue = await getIssue({
+      github,
+      owner,
+      repo: repoName,
+      issueNumber,
+    });
+  } catch (error) {
+    console.error('[assign-bot] Failed to refresh issue before assignment:', {
+      message: error.message,
+      issueNumber,
+    });
+    return;
+  }
+
+  if (freshIssue.state !== 'open') {
+    console.log(`[assign-bot] Issue #${issueNumber} is no longer open. Skipping assignment.`);
+    return;
+  }
+
+  const freshLevelKey = resolveLevelKey(freshIssue, repoConfig);
+  if (freshLevelKey !== levelKey) {
+    console.log(`[assign-bot] Issue #${issueNumber} skill label changed. Skipping assignment.`);
+    return;
+  }
+
+  if (Array.isArray(freshIssue.assignees) && freshIssue.assignees.length > 0) {
+    const body = buildAlreadyAssignedComment(commenter, freshIssue, {
+      owner,
+      repo: repoName,
+      label,
+    });
+    await postIssueComment(
+      { github, owner, repo: repoName, issueNumber, body },
+      'already-assigned notice'
+    );
+    return;
   }
 
   // Assign
