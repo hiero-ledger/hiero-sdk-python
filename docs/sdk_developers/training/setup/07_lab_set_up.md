@@ -42,7 +42,7 @@ if __name__ == "__main__":
 
 Syntax:
 ```python
-    balance = CryptoGetAccountBalanceQuery(operator_id).execute(client)
+    balance = MirrorNodeAccountBalanceQuery(operator_id).execute(client)
     print(f" Hbar balance is {balance.hbars}")
     print(f" Token balance is {balance.token_balances}")
 ```
@@ -70,8 +70,7 @@ from hiero_sdk_python.account.account_id import AccountId
 from hiero_sdk_python.crypto.private_key import PrivateKey
 from hiero_sdk_python.client.client import Client
 from hiero_sdk_python.client.network import Network
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
-
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 
 def set_up_network_and_client():
     load_dotenv()
@@ -92,7 +91,7 @@ def set_up_network_and_client():
 
 
 def query_account_balance(client, operator_id):
-    balance = CryptoGetAccountBalanceQuery(operator_id).execute(client)
+    balance = MirrorNodeAccountBalanceQuery(operator_id).execute(client)
     print(f" Hbar balance is {balance.hbars}")
     print(f" Token balance is {balance.token_balances}")
 
