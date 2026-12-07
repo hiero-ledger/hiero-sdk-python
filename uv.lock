@@ -1020,7 +1020,7 @@ lint = [
 
 [package.metadata]
 requires-dist = [
-    { name = "cryptography", specifier = ">=50.0.0,<51" },
+    { name = "cryptography", specifier = ">=50.0.0,<52" },
     { name = "eth-abi", specifier = ">=5.1.0,<7" },
     { name = "eth-keys", marker = "extra == 'eth'", specifier = ">=0.7.0,<0.9" },
     { name = "flask", marker = "extra == 'tck'", specifier = ">=3.0.0,<4" },
