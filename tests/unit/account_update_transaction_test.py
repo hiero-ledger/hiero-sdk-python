@@ -35,6 +35,7 @@ from hiero_sdk_python.hapi.services.transaction_response_pb2 import (
     TransactionResponse as TransactionResponseProto,
 )
 from hiero_sdk_python.response_code import ResponseCode
+from hiero_sdk_python.transaction.transaction import Transaction
 from tests.unit.mock_server import mock_hedera_servers
 
 
@@ -813,3 +814,92 @@ def test_set_keylist_threshold_key():
     assert update_body.key.HasField("thresholdKey")
     assert update_body.key.thresholdKey.threshold == 2
     assert len(update_body.key.thresholdKey.keys.keys) == 3
+
+
+def test_from_bytes_round_trip(mock_client):
+    """
+    Verify that Transaction.from_bytes restores a fully populated
+    AccountUpdateTransaction (including wrapper types and the staked_id oneof)
+    and that re-serialization is byte-identical.
+
+    Checks:
+    - Restored object is an AccountUpdateTransaction
+    - All set fields (account_id, key, memo, auto_renew_period, expiration_time,
+      receiver_signature_required, max_automatic_token_associations, staked_account_id,
+      decline_staking_reward) match the original
+    - The other side of the staked_id oneof remains None
+    - restored.to_bytes() equals the original bytes (no body re-serialization)
+    """
+    # Arrange
+    account_id = AccountId(0, 0, 123)
+    key = PrivateKey.generate().public_key()
+    memo = "updated memo"
+    auto_renew = Duration(7776000)
+    expiration = Timestamp(1704067200, 0)
+    staked = AccountId(0, 0, 999)
+
+    original = (
+        AccountUpdateTransaction()
+        .set_account_id(account_id)
+        .set_key(key)
+        .set_account_memo(memo)
+        .set_auto_renew_period(auto_renew)
+        .set_expiration_time(expiration)
+        .set_receiver_signature_required(True)
+        .set_max_automatic_token_associations(50)
+        .set_staked_account_id(staked)
+        .set_decline_staking_reward(False)
+        .freeze_with(mock_client)
+    )
+    original_bytes = original.to_bytes()
+
+    # Act
+    restored = Transaction.from_bytes(original_bytes)
+
+    # Assert
+    assert isinstance(restored, AccountUpdateTransaction)
+    assert restored.account_id == account_id
+    assert restored.key == key
+    assert restored.account_memo == memo
+    assert restored.auto_renew_period == auto_renew
+    assert restored.expiration_time == expiration
+    assert restored.receiver_signature_required is True
+    assert restored.max_automatic_token_associations == 50
+    assert restored.staked_account_id == staked
+    assert restored.staked_node_id is None
+    assert restored.decline_staking_reward is False
+    assert restored.to_bytes() == original_bytes
+
+
+def test_from_bytes_round_trip_unset_fields(mock_client):
+    """
+    Verify that unset optional fields (including wrapper types and the staked_id
+    oneof) are restored as None rather than protobuf defaults, and that
+    re-serialization remains byte-identical.
+
+    Checks:
+    - Restored object is an AccountUpdateTransaction
+    - All optional fields are None
+    - restored.to_bytes() equals the original bytes
+    """
+    # Arrange
+    original = AccountUpdateTransaction().freeze_with(mock_client)
+    original_bytes = original.to_bytes()
+
+    # Act
+    restored = Transaction.from_bytes(original_bytes)
+
+    # Assert
+    assert isinstance(restored, AccountUpdateTransaction)
+    assert restored.account_id is None
+    assert restored.key is None
+    assert restored.account_memo is None
+    assert restored.expiration_time is None
+    assert restored.receiver_signature_required is None
+    assert restored.max_automatic_token_associations is None
+    assert restored.staked_account_id is None
+    assert restored.staked_node_id is None
+    assert restored.decline_staking_reward is None
+    # auto_renew_period keeps the class default when the proto field is absent
+    assert restored.auto_renew_period == AUTO_RENEW_PERIOD
+    assert restored.to_bytes() == original_bytes

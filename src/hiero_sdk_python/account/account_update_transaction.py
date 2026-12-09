@@ -352,3 +352,60 @@ class AccountUpdateTransaction(Transaction):
             _Method: An object containing the transaction function to update an account.
         """
         return _Method(transaction_func=channel.crypto.updateAccount, query_func=None)
+
+    @classmethod
+    def _from_protobuf(cls, transaction_body):
+        """
+        Restore an AccountUpdateTransaction from a TransactionBody protobuf.
+
+        Inverse of ``_build_proto_body``. Wrapper fields are unwrapped only when
+        present; unset optionals stay ``None``.
+
+        Args:
+            transaction_body: Parsed TransactionBody protobuf.
+
+        Returns:
+            AccountUpdateTransaction: The same instance with type-specific fields restored.
+        """
+        transaction = super()._from_protobuf(transaction_body)
+
+        if transaction_body.HasField("cryptoUpdateAccount"):
+            body = transaction_body.cryptoUpdateAccount
+
+            if body.HasField("accountIDToUpdate"):
+                transaction.account_id = AccountId._from_proto(body.accountIDToUpdate)
+
+            if body.HasField("key"):
+                transaction.key = Key.from_proto_key(body.key)
+
+            if body.HasField("autoRenewPeriod"):
+                transaction.auto_renew_period = Duration._from_proto(body.autoRenewPeriod)
+            else:
+                # Override the class default so an unset period restores as None
+                transaction.auto_renew_period = None
+
+            if body.HasField("memo"):
+                transaction.account_memo = body.memo.value
+
+            if body.HasField("receiverSigRequiredWrapper"):
+                transaction.receiver_signature_required = body.receiverSigRequiredWrapper.value
+
+            if body.HasField("expirationTime"):
+                transaction.expiration_time = Timestamp._from_protobuf(body.expirationTime)
+
+            if body.HasField("max_automatic_token_associations"):
+                transaction.max_automatic_token_associations = body.max_automatic_token_associations.value
+
+            if body.HasField("decline_reward"):
+                transaction.decline_staking_reward = body.decline_reward.value
+
+            # staked_id oneof
+            staked_id = body.WhichOneof("staked_id")
+            if staked_id == "staked_account_id":
+                transaction.staked_account_id = AccountId._from_proto(body.staked_account_id)
+                transaction.staked_node_id = None
+            elif staked_id == "staked_node_id":
+                transaction.staked_node_id = body.staked_node_id
+                transaction.staked_account_id = None
+
+        return transaction

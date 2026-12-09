@@ -131,3 +131,27 @@ class AccountAllowanceDeleteTransaction(Transaction):
             _Method: An object containing the transaction function to delete allowances.
         """
         return _Method(transaction_func=channel.crypto.deleteAllowances, query_func=None)
+
+    @classmethod
+    def _from_protobuf(cls, transaction_body):
+        """
+        Restore an AccountAllowanceDeleteTransaction from a TransactionBody protobuf.
+
+        Inverse of ``_build_proto_body``. The NFT wipe list is restored via ``_from_wipe_proto``.
+
+        Args:
+            transaction_body: Parsed TransactionBody protobuf.
+
+        Returns:
+            AccountAllowanceDeleteTransaction: The same instance with type-specific fields restored.
+        """
+        transaction = super()._from_protobuf(transaction_body)
+
+        if transaction_body.HasField("cryptoDeleteAllowance"):
+            body = transaction_body.cryptoDeleteAllowance
+
+            transaction.nft_wipe = [
+                TokenNftAllowance._from_wipe_proto(a) for a in body.nftAllowances
+            ]
+
+        return transaction
