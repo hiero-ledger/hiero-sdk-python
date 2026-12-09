@@ -15,6 +15,7 @@ from hiero_sdk_python.response_code import ResponseCode
 from hiero_sdk_python.tokens.nft_id import NftId
 from hiero_sdk_python.tokens.token_airdrop_transaction import TokenAirdropTransaction
 from hiero_sdk_python.tokens.token_mint_transaction import TokenMintTransaction
+from hiero_sdk_python.transaction.transaction import Transaction
 from tests.integration.utils import create_fungible_token, create_nft_token
 
 
@@ -152,4 +153,44 @@ def test_integration_account_delete_transaction_fails_when_deleted_twice(env):
     assert receipt.status == ResponseCode.ACCOUNT_DELETED, (
         f"Second account deletion should have failed with ACCOUNT_DELETED status"
         f" but got: {ResponseCode(receipt.status).name}"
+    )
+
+
+@pytest.mark.integration
+def test_account_delete_from_bytes_can_execute(env):
+    """
+    Verify that an AccountDeleteTransaction restored via from_bytes
+    deletes an account on the network and transfers its remaining balance.
+    """
+    # Arrange
+    account = env.create_account()
+    transfer_account = env.create_account()
+
+    original = (
+        AccountDeleteTransaction()
+        .set_account_id(account.id)
+        .set_transfer_account_id(transfer_account.id)
+        .freeze_with(env.client)
+        .sign(account.key)
+    )
+
+    # Round-trip
+    restored = Transaction.from_bytes(original.to_bytes())
+
+    # Assert restoration
+    assert isinstance(restored, AccountDeleteTransaction)
+    assert restored.account_id == account.id
+    assert restored.transfer_account_id == transfer_account.id
+
+    # Act
+    receipt = restored.execute(env.client)
+    assert receipt.status == ResponseCode.SUCCESS, (
+        f"Delete account failed with status: {ResponseCode(receipt.status).name}"
+    )
+
+    # Verify observable network behavior
+    transfer_account_info = AccountInfoQuery(transfer_account.id).execute(env.client)
+    assert transfer_account_info.account_id == transfer_account.id
+    assert transfer_account_info.balance.to_tinybars() == Hbar(2).to_tinybars(), (
+        f"Account balance should be 2 HBAR but got {transfer_account_info.balance.to_tinybars()}"
     )

@@ -16,6 +16,7 @@ from hiero_sdk_python.hbar import Hbar
 from hiero_sdk_python.query.account_info_query import AccountInfoQuery
 from hiero_sdk_python.response_code import ResponseCode
 from hiero_sdk_python.timestamp import Timestamp
+from hiero_sdk_python.transaction.transaction import Transaction
 
 
 @pytest.mark.integration
@@ -427,3 +428,57 @@ def test_integration_account_update_transaction_with_staked_node_id(env):
         assert info.staking_info is not None, "Staking info should be set"
         assert info.staking_info.staked_node_id == 0
         assert info.staking_info.staked_account_id is None
+
+
+@pytest.mark.integration
+def test_account_update_from_bytes_can_execute(env):
+    """
+    Verify that an AccountUpdateTransaction restored via from_bytes
+    updates an account on the network with the expected properties.
+    """
+    # Arrange: create an account controlled by the operator key
+    create_receipt = (
+        AccountCreateTransaction()
+        .set_key_without_alias(env.operator_key.public_key())
+        .set_initial_balance(Hbar(1))
+        .set_account_memo("Initial memo")
+        .execute(env.client)
+    )
+    assert create_receipt.status == ResponseCode.SUCCESS, (
+        f"Account creation failed with status: {ResponseCode(create_receipt.status).name}"
+    )
+    account_id = create_receipt.account_id
+    assert account_id is not None, "Account ID should not be None"
+
+    new_memo = "Updated from bytes"
+
+    original = (
+        AccountUpdateTransaction()
+        .set_account_id(account_id)
+        .set_account_memo(new_memo)
+        .set_receiver_signature_required(True)
+        .freeze_with(env.client)
+        .sign(env.operator_key)
+    )
+
+    # Round-trip
+    restored = Transaction.from_bytes(original.to_bytes())
+
+    # Assert restoration
+    assert isinstance(restored, AccountUpdateTransaction)
+    assert restored.to_bytes() == original.to_bytes()
+    assert restored.account_id == account_id
+    assert restored.account_memo == new_memo
+    assert restored.receiver_signature_required is True
+
+    # Act
+    receipt = restored.execute(env.client)
+    assert receipt.status == ResponseCode.SUCCESS, (
+        f"Account update failed with status: {ResponseCode(receipt.status).name}"
+    )
+
+    # Verify observable network behavior
+    info = AccountInfoQuery(account_id).execute(env.client)
+    assert info.account_id == account_id
+    assert info.account_memo == new_memo
+    assert info.receiver_signature_required is True

@@ -9,6 +9,7 @@ from hiero_sdk_python.hapi.services.crypto_delete_pb2 import CryptoDeleteTransac
 from hiero_sdk_python.hapi.services.schedulable_transaction_body_pb2 import (
     SchedulableTransactionBody,
 )
+from hiero_sdk_python.hapi.services.transaction_pb2 import TransactionBody
 from hiero_sdk_python.hbar import Hbar
 from hiero_sdk_python.transaction.transaction import Transaction
 
@@ -128,3 +129,29 @@ class AccountDeleteTransaction(Transaction):
                 delete accounts.
         """
         return _Method(transaction_func=channel.crypto.cryptoDelete, query_func=None)
+
+    @classmethod
+    def _from_protobuf(cls, transaction_body: TransactionBody) -> AccountDeleteTransaction:
+        """
+        Restore an AccountDeleteTransaction from a TransactionBody protobuf.
+
+        Inverse of ``_build_proto_body``. Unset optional account IDs stay ``None``.
+
+        Args:
+            transaction_body: Parsed TransactionBody protobuf.
+
+        Returns:
+            AccountDeleteTransaction: The same instance with type-specific fields restored.
+        """
+        transaction = super()._from_protobuf(transaction_body)
+
+        if transaction_body.HasField("cryptoDelete"):
+            body = transaction_body.cryptoDelete
+
+            if body.HasField("deleteAccountID"):
+                transaction.account_id = AccountId._from_proto(body.deleteAccountID)
+
+            if body.HasField("transferAccountID"):
+                transaction.transfer_account_id = AccountId._from_proto(body.transferAccountID)
+
+        return transaction
