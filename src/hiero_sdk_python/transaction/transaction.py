@@ -360,6 +360,20 @@ class Transaction(_Executable):
         if self._node_account_ids.is_empty:
             self._node_account_ids.set_list([node._account_id for node in client.network.nodes])
 
+    def _resolve_transaction_fee(self, client: Client | None) -> None:
+        """Resolve the max transaction fee: explicit fee, else client default, else per-type default."""
+        if self._transaction_fee is not None:
+            return
+
+        default = client.default_max_transaction_fee if client is not None else None
+        if not isinstance(default, Hbar):
+            default = None
+
+        if default is not None:
+            self.transaction_fee = default
+        else:
+            self._transaction_fee = self._default_transaction_fee
+
     def freeze(self):
         """
         Freezes the transaction by building the transaction body and setting necessary IDs.
@@ -399,6 +413,7 @@ class Transaction(_Executable):
         # Resolve transaction_id and node_accountids to be set when using freeze()
         self._resolve_transaction_id(client)
         self._resolve_node_ids(client)
+        self._resolve_transaction_fee(client)
 
         required_chunks = self.get_required_chunks()
         self._generate_transaction_ids(self._transaction_ids.get(0), required_chunks)
@@ -724,8 +739,8 @@ class Transaction(_Executable):
         """
         transaction_body = transaction_pb2.TransactionBody()
 
-        fee = self._transaction_fee or self._default_transaction_fee
-        if hasattr(fee, "to_tinybars"):
+        fee = self._transaction_fee if self._transaction_fee is not None else self._default_transaction_fee
+        if isinstance(fee, Hbar):
             transaction_body.transactionFee = int(fee.to_tinybars())
         else:
             transaction_body.transactionFee = int(fee)
@@ -752,8 +767,8 @@ class Transaction(_Executable):
         """
         schedulable_body = SchedulableTransactionBody()
 
-        fee = self._transaction_fee or self._default_transaction_fee
-        if hasattr(fee, "to_tinybars"):
+        fee = self._transaction_fee if self._transaction_fee is not None else self._default_transaction_fee
+        if isinstance(fee, Hbar):
             schedulable_body.transactionFee = int(fee.to_tinybars())
         else:
             schedulable_body.transactionFee = int(fee)
@@ -898,17 +913,18 @@ class Transaction(_Executable):
         """
         self._require_not_frozen()
 
+        if isinstance(fee, bool) or not isinstance(fee, (int, Hbar)):
+            raise TypeError(
+                f"transaction_fee must be int, float, Decimal, or Hbar, got {type(fee).__name__}"
+                )
+
         if isinstance(fee, Hbar):
-            tinybars = fee.to_tinybars()
-        elif isinstance(fee, bool) or not isinstance(fee, int):
-            raise TypeError("fee must be of type Hbar or int")
+            self._transaction_fee = fee.to_tinybars()
         else:
-            tinybars = fee
+            if fee < 0:
+                raise ValueError("transaction_fee must be non-negative")
 
-        if tinybars < 0:
-            raise ValueError("fee must be greater than or equal to 0")
-
-        self._transaction_fee = tinybars
+            self._transaction_fee = fee
 
     def to_bytes(self) -> bytes:
         """
@@ -1501,6 +1517,31 @@ class Transaction(_Executable):
 
         return get_fields(first) == get_fields(second)
 
+    def set_max_transaction_fee(self, max_transaction_fee: Hbar | int):
+        """
+        Sets the maximum transaction fee for this transaction.
+
+        The maximum transaction fee specifies the highest fee that can be
+        charged when the transaction is executed. The value must be
+        non-negative.
+
+        Args:
+            max_transaction_fee (int | Hbar): The maximum fee.
+                Integer values are interpreted as tinybars.
+
+        Returns:
+            Transaction: This transaction instance for method chaining.
+
+        Raises:
+            TypeError: If the value is not int or Hbar.
+            ValueError: If the value is negative.
+            Exception: If the transaction has already been frozen.
+        """
+        self._require_not_frozen()
+
+        self._transaction_fee = Hbar._coerce_non_negative(max_transaction_fee, "max_transaction_fee").to_tinybars()
+        return self
+
     @staticmethod
     def _get_transaction_class(transaction_type: str):
         """
@@ -1606,7 +1647,7 @@ class Transaction(_Executable):
         if transaction_body.HasField("nodeAccountID"):
             transaction.set_node_account_ids([AccountId._from_proto(transaction_body.nodeAccountID)])
 
-        transaction.transaction_fee = transaction_body.transactionFee
+        transaction._transaction_fee = transaction_body.transactionFee
         transaction.transaction_valid_duration = transaction_body.transactionValidDuration.seconds
         transaction.generate_record = transaction_body.generateRecord
         transaction._high_volume = transaction_body.high_volume
