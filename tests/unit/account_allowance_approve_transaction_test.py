@@ -16,6 +16,7 @@ from hiero_sdk_python.hapi.services.crypto_approve_allowance_pb2 import (
 from hiero_sdk_python.hbar import Hbar
 from hiero_sdk_python.tokens.nft_id import NftId
 from hiero_sdk_python.tokens.token_id import TokenId
+from hiero_sdk_python.transaction.transaction import Transaction
 
 
 pytestmark = pytest.mark.unit
@@ -404,3 +405,86 @@ def test_zero_amount_allowances(account_allowance_transaction, sample_accounts, 
     assert len(account_allowance_transaction.token_allowances) == 1
     assert account_allowance_transaction.hbar_allowances[0].amount == 0
     assert account_allowance_transaction.token_allowances[0].amount == 0
+
+
+def test_from_bytes_round_trip(mock_client, sample_accounts, sample_tokens):
+    """
+    Verify that Transaction.from_bytes restores a fully populated
+    AccountAllowanceApproveTransaction and that re-serialization is byte-identical.
+
+    Checks:
+    - Restored object is an AccountAllowanceApproveTransaction
+    - hbar_allowances, token_allowances and nft_allowances match the original
+    - restored.to_bytes() equals the original bytes (no body re-serialization)
+    """
+    # Arrange
+    owner = sample_accounts["owner"]
+    spender = sample_accounts["spender"]
+    token = sample_tokens["token1"]
+    nft = NftId(token, 1)
+
+    original = (
+        AccountAllowanceApproveTransaction()
+        .approve_hbar_allowance(owner, spender, Hbar(10))
+        .approve_token_allowance(token, owner, spender, 100)
+        .approve_token_nft_allowance(nft, owner, spender)
+        .freeze_with(mock_client)
+    )
+    original_bytes = original.to_bytes()
+
+    # Act
+    restored = Transaction.from_bytes(original_bytes)
+
+    # Assert
+    assert isinstance(restored, AccountAllowanceApproveTransaction)
+
+    # HBAR allowance
+    assert len(restored.hbar_allowances) == 1
+    hbar = restored.hbar_allowances[0]
+    assert hbar.owner_account_id == owner
+    assert hbar.spender_account_id == spender
+    assert hbar.amount == Hbar(10).to_tinybars()
+
+    # Token allowance
+    assert len(restored.token_allowances) == 1
+    tok = restored.token_allowances[0]
+    assert tok.token_id == token
+    assert tok.owner_account_id == owner
+    assert tok.spender_account_id == spender
+    assert tok.amount == 100
+
+    # NFT allowance
+    assert len(restored.nft_allowances) == 1
+    nft_allow = restored.nft_allowances[0]
+    assert nft_allow.token_id == token
+    assert nft_allow.owner_account_id == owner
+    assert nft_allow.spender_account_id == spender
+    assert nft_allow.serial_numbers == [1]
+    assert nft_allow.approved_for_all is False
+
+    assert restored.to_bytes() == original_bytes
+
+
+def test_from_bytes_round_trip_unset_fields(mock_client):
+    """
+    Verify that empty allowance lists are restored as empty lists rather than
+    protobuf defaults, and that re-serialization remains byte-identical.
+
+    Checks:
+    - Restored object is an AccountAllowanceApproveTransaction
+    - hbar_allowances, token_allowances and nft_allowances are empty lists
+    - restored.to_bytes() equals the original bytes
+    """
+    # Arrange
+    original = AccountAllowanceApproveTransaction().freeze_with(mock_client)
+    original_bytes = original.to_bytes()
+
+    # Act
+    restored = Transaction.from_bytes(original_bytes)
+
+    # Assert
+    assert isinstance(restored, AccountAllowanceApproveTransaction)
+    assert restored.hbar_allowances == []
+    assert restored.token_allowances == []
+    assert restored.nft_allowances == []
+    assert restored.to_bytes() == original_bytes

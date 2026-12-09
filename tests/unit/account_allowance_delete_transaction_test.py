@@ -17,6 +17,7 @@ from hiero_sdk_python.hbar import Hbar
 from hiero_sdk_python.tokens.nft_id import NftId
 from hiero_sdk_python.tokens.token_id import TokenId
 from hiero_sdk_python.tokens.token_nft_allowance import TokenNftAllowance
+from hiero_sdk_python.transaction.transaction import Transaction
 
 
 pytestmark = pytest.mark.unit
@@ -259,3 +260,60 @@ def test_empty_nft_wipe_list(account_allowance_delete_transaction):
 
     proto_body = account_allowance_delete_transaction._build_proto_body()
     assert len(proto_body.nftAllowances) == 0
+
+
+def test_from_bytes_round_trip(mock_client, sample_accounts, sample_tokens):
+    """
+    Verify that Transaction.from_bytes restores a fully populated
+    AccountAllowanceDeleteTransaction and that re-serialization is byte-identical.
+
+    Checks:
+    - Restored object is an AccountAllowanceDeleteTransaction
+    - nft_wipe list matches the original (token, owner, serial numbers)
+    - restored.to_bytes() equals the original bytes (no body re-serialization)
+    """
+    # Arrange
+    owner = sample_accounts["owner"]
+    token = sample_tokens["token1"]
+    nft = NftId(token, 42)
+
+    original = (
+        AccountAllowanceDeleteTransaction()
+        .delete_all_token_nft_allowances(nft, owner)
+        .freeze_with(mock_client)
+    )
+    original_bytes = original.to_bytes()
+
+    # Act
+    restored = Transaction.from_bytes(original_bytes)
+
+    # Assert
+    assert isinstance(restored, AccountAllowanceDeleteTransaction)
+    assert len(restored.nft_wipe) == 1
+    assert restored.nft_wipe[0].token_id == token
+    assert restored.nft_wipe[0].owner_account_id == owner
+    assert 42 in restored.nft_wipe[0].serial_numbers
+    assert restored.to_bytes() == original_bytes
+
+
+def test_from_bytes_round_trip_unset_fields(mock_client):
+    """
+    Verify that an empty NFT wipe list is restored as an empty list rather than
+    a protobuf default, and that re-serialization remains byte-identical.
+
+    Checks:
+    - Restored object is an AccountAllowanceDeleteTransaction
+    - nft_wipe is an empty list
+    - restored.to_bytes() equals the original bytes
+    """
+    # Arrange
+    original = AccountAllowanceDeleteTransaction().freeze_with(mock_client)
+    original_bytes = original.to_bytes()
+
+    # Act
+    restored = Transaction.from_bytes(original_bytes)
+
+    # Assert
+    assert isinstance(restored, AccountAllowanceDeleteTransaction)
+    assert restored.nft_wipe == []
+    assert restored.to_bytes() == original_bytes
