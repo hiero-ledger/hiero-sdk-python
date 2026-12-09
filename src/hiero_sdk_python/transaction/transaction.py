@@ -911,7 +911,20 @@ class Transaction(_Executable):
         """
         Set the maximum transaction fee for this transaction.
         """
-        self.set_max_transaction_fee(fee)
+        self._require_not_frozen()
+
+        if isinstance(fee, bool) or not isinstance(fee, (int, Hbar)):
+            raise TypeError(
+                f"transaction_fee must be int, float, Decimal, or Hbar, got {type(fee).__name__}"
+                )
+
+        if isinstance(fee, Hbar):
+            self._transaction_fee = fee.to_tinybars()
+        else:
+            if fee < 0:
+                raise ValueError("transaction_fee must be non-negative")
+
+            self._transaction_fee = fee
 
     def to_bytes(self) -> bytes:
         """
@@ -1504,26 +1517,28 @@ class Transaction(_Executable):
 
         return get_fields(first) == get_fields(second)
 
-    def set_max_transaction_fee(self, max_transaction_fee):
+    def set_max_transaction_fee(self, max_transaction_fee: Hbar | int):
         """
-         Sets the maximum transaction fee for this transaction.
+        Sets the maximum transaction fee for this transaction.
 
         The maximum transaction fee specifies the highest fee that can be
         charged when the transaction is executed. The value must be
         non-negative.
 
         Args:
-            max_transaction_fee (int | float | Decimal | Hbar): The maximum fee.
-                Numeric values are interpreted as Hbar.
+            max_transaction_fee (int | Hbar): The maximum fee.
+                Integer values are interpreted as tinybars.
 
         Returns:
-        Transaction: This transaction instance for method chaining.
+            Transaction: This transaction instance for method chaining.
+
         Raises:
-        TypeError: If the value is not int, float, Decimal, or Hbar.
-        ValueError: If the value is negative.
-        Exception: If the transaction has already been frozen.
+            TypeError: If the value is not int or Hbar.
+            ValueError: If the value is negative.
+            Exception: If the transaction has already been frozen.
         """
         self._require_not_frozen()
+
         self._transaction_fee = Hbar._coerce_non_negative(max_transaction_fee, "max_transaction_fee").to_tinybars()
         return self
 
