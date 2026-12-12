@@ -132,7 +132,6 @@ class TopicInfo:
 
         Returns:
             str: A nicely formatted string representation of the topic.
-            Test commit
         """
         exp_dt: str | None = None
         if self.expiration_time and hasattr(self.expiration_time, "seconds"):
