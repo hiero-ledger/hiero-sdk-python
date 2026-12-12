@@ -10,7 +10,7 @@ permissions:
 jobs:
   pre-commit-check:
     name: Run Pre Commit Check
-    runs-on: hl-sdk-py-lin-md
+    runs-on: ubuntu-latest
 
     steps:
       - name: Harden the runner (Audit all outbound calls)
