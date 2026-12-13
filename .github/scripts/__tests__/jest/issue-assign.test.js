@@ -10,6 +10,7 @@ jest.mock('../../shared/api/github-api', () => ({
   isRepoCollaborator: jest.fn(),
   postIssueComment: jest.fn(),
   fetchAllComments: jest.fn(),
+  getIssue: jest.fn(),
   assignIssue: jest.fn(),
 }));
 
@@ -39,6 +40,7 @@ const { runAssignmentFlow } = require('../../shared/core/issue-assign');
 
 const githubApi = require('../../shared/api/github-api');
 const spam = require('../../shared/helpers/spam');
+const comment = require('../../shared/helpers/comment');
 
 const {
   triggerCodeRabbitPlan,
@@ -91,6 +93,12 @@ beforeEach(() => {
   githubApi.fetchAllComments.mockResolvedValue([]);
   githubApi.postIssueComment.mockResolvedValue();
   githubApi.assignIssue.mockResolvedValue();
+  githubApi.getIssue.mockResolvedValue({
+    number: 10,
+    state: 'open',
+    assignees: [],
+    labels: [{ name: 'skill: beginner' }],
+  });
 
   spam.isSpamUser.mockReturnValue(false);
   spam.isSpamBlockedLevel.mockReturnValue(false);
@@ -421,6 +429,12 @@ describe('runAssignmentFlow - prerequisites', () => {
 
   test('continues when prerequisite lookup fails open', async () => {
     githubApi.countCompletedIssuesWithLabel.mockResolvedValue(null);
+    githubApi.getIssue.mockResolvedValue({
+      number: 20,
+      state: 'open',
+      assignees: [],
+      labels: [{ name: 'skill: intermediate' }],
+    });
 
     const github = createGithub();
 
@@ -752,5 +766,95 @@ describe('runAssignmentFlow - error handling', () => {
     expect(githubApi.assignIssue).toHaveBeenCalled();
     expect(hasExistingCodeRabbitPlan).not.toHaveBeenCalled();
     expect(triggerCodeRabbitPlan).not.toHaveBeenCalled();
+  });
+});
+
+describe('runAssignmentFlow - fresh issue state', () => {
+  test('does not assign when the webhook payload is stale but the issue is now assigned', async () => {
+    const freshIssue = {
+      number: 10,
+      state: 'open',
+      assignees: [{ login: 'current-assignee' }],
+      labels: [{ name: 'skill: beginner' }],
+    };
+    githubApi.getIssue.mockResolvedValue(freshIssue);
+
+    const github = createGithub();
+    const context = createContext();
+
+    await runAssignmentFlow({ github, context });
+
+    expect(githubApi.getIssue).toHaveBeenCalledWith({
+      github,
+      owner: 'hiero-ledger',
+      repo: 'hiero-sdk-python',
+      issueNumber: 10,
+    });
+    expect(githubApi.assignIssue).not.toHaveBeenCalled();
+    expect(comment.buildAlreadyAssignedComment).toHaveBeenCalledWith(
+      'parv',
+      freshIssue,
+      {
+        owner: 'hiero-ledger',
+        repo: 'hiero-sdk-python',
+        label: 'skill: beginner',
+      }
+    );
+    expect(githubApi.postIssueComment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        issueNumber: 10,
+        body: 'already assigned',
+      }),
+      'already-assigned notice'
+    );
+    expect(triggerCodeRabbitPlan).not.toHaveBeenCalled();
+  });
+
+  test('does not assign when the current issue cannot be fetched', async () => {
+    githubApi.getIssue.mockRejectedValue(
+      Object.assign(new Error('GitHub API unavailable'), { status: 503 })
+    );
+
+    const github = createGithub();
+    const context = createContext();
+
+    await runAssignmentFlow({ github, context });
+
+    expect(githubApi.assignIssue).not.toHaveBeenCalled();
+    expect(githubApi.postIssueComment).not.toHaveBeenCalled();
+  });
+
+  test('does not assign when the fresh issue is closed', async () => {
+    githubApi.getIssue.mockResolvedValue({
+      number: 10,
+      state: 'closed',
+      assignees: [],
+      labels: [{ name: 'skill: beginner' }],
+    });
+
+    const github = createGithub();
+    const context = createContext();
+
+    await runAssignmentFlow({ github, context });
+
+    expect(githubApi.assignIssue).not.toHaveBeenCalled();
+    expect(githubApi.postIssueComment).not.toHaveBeenCalled();
+  });
+
+  test('does not assign when the fresh issue skill label has changed', async () => {
+    githubApi.getIssue.mockResolvedValue({
+      number: 10,
+      state: 'open',
+      assignees: [],
+      labels: [{ name: 'skill: intermediate' }],
+    });
+
+    const github = createGithub();
+    const context = createContext();
+
+    await runAssignmentFlow({ github, context });
+
+    expect(githubApi.assignIssue).not.toHaveBeenCalled();
+    expect(githubApi.postIssueComment).not.toHaveBeenCalled();
   });
 });
