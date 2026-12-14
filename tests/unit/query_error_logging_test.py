@@ -18,8 +18,8 @@ from hiero_sdk_python.contract.contract_info_query import ContractInfoQuery
 from hiero_sdk_python.file.file_contents_query import FileContentsQuery
 from hiero_sdk_python.file.file_id import FileId
 from hiero_sdk_python.file.file_info_query import FileInfoQuery
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
 from hiero_sdk_python.query.account_info_query import AccountInfoQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.query.token_info_query import TokenInfoQuery
 from hiero_sdk_python.query.token_nft_info_query import TokenNftInfoQuery
 from hiero_sdk_python.query.topic_info_query import TopicInfoQuery
@@ -50,8 +50,8 @@ QUERY_FACTORIES = [
     (ContractInfoQuery, lambda: ContractInfoQuery(ContractId(0, 0, 102)), "_make_request_header"),
     (FileInfoQuery, lambda: FileInfoQuery(FileId(0, 0, 101)), "_make_request_header"),
     (
-        CryptoGetAccountBalanceQuery,
-        lambda: CryptoGetAccountBalanceQuery(_ACCOUNT_ID),
+        MirrorNodeAccountBalanceQuery,
+        lambda: MirrorNodeAccountBalanceQuery().set_account_id(_ACCOUNT_ID),
         "_make_request_header",
     ),
     (TokenNftInfoQuery, lambda: TokenNftInfoQuery(NftId(_TOKEN_ID, 1)), "_make_request_header"),

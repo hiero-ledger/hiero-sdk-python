@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from hiero_sdk_python.exceptions import PrecheckError
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.response_code import ResponseCode
 from hiero_sdk_python.schedule.schedule_id import ScheduleId
 from hiero_sdk_python.schedule.schedule_info_query import ScheduleInfoQuery
@@ -242,7 +242,9 @@ def test_integration_schedule_sign_transaction_from_bytes(env):
     """Execute a deserialized ScheduleSignTransaction and verify the schedule and its scheduled transfer."""
     account = env.create_account()
     recipient = env.create_account()
-    balance_before = CryptoGetAccountBalanceQuery(account_id=recipient.id).execute(env.client).hbars.to_tinybars()
+    balance_before = (
+        MirrorNodeAccountBalanceQuery().set_account_id(recipient.id).execute(env.client).hbars.to_tinybars()
+    )
 
     receipt = (
         TransferTransaction()
@@ -276,5 +278,5 @@ def test_integration_schedule_sign_transaction_from_bytes(env):
     assert schedule_info.signers[0].to_bytes_raw() == account.key.public_key().to_bytes_raw()
     assert schedule_info.executed_at is not None
 
-    balance_after = CryptoGetAccountBalanceQuery(account_id=recipient.id).execute(env.client).hbars.to_tinybars()
+    balance_after = MirrorNodeAccountBalanceQuery().set_account_id(recipient.id).execute(env.client).hbars.to_tinybars()
     assert balance_after - balance_before == 1000, "The scheduled transfer did not move the funds"
