@@ -355,26 +355,6 @@ class AbstractTokenTransferTransaction(Transaction, ABC, Generic[T]):
                     token_transfer_list.append(nft_list)
                     handled_nfts.add(token_id)
 
-        for kind, token_id in self._transfer_list_order:
-            if kind == "token" and token_id not in handled_tokens:
-                token_transfers = self.token_transfers.get(token_id)
-                if token_transfers:
-                    token_list = TokenTransferList(
-                        token=token_id, expected_decimals=token_transfers[0].expected_decimals
-                    )
-                    for token_transfer in token_transfers:
-                        token_list.add_token_transfer(token_transfer)
-                    token_transfer_list.append(token_list)
-                    handled_tokens.add(token_id)
-            elif kind == "nft" and token_id not in handled_nfts:
-                nft_transfers = self.nft_transfers.get(token_id)
-                if nft_transfers:
-                    nft_list = TokenTransferList(token=token_id)
-                    for nft_transfer in nft_transfers:
-                        nft_list.add_nft_transfer(nft_transfer)
-                    token_transfer_list.append(nft_list)
-                    handled_nfts.add(token_id)
-
         # Tokens
         for token_id, token_transfers in self.token_transfers.items():
             if token_id in handled_tokens or not token_transfers:

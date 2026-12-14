@@ -131,12 +131,9 @@ class TokenAssociateTransaction(Transaction):
         transaction = super()._from_protobuf(transaction_body)
 
         if transaction_body.HasField("tokenAssociate"):
-            body = transaction_body.tokenAssociate
-
-            if body.HasField("account"):
-                transaction.account_id = AccountId._from_proto(body.account)
-
-            transaction.token_ids = [TokenId._from_proto(proto_token) for proto_token in body.tokens]
+            proto_tx = cls._from_proto(transaction_body.tokenAssociate)
+            transaction.account_id = proto_tx.account_id
+            transaction.token_ids = proto_tx.token_ids
 
         return transaction
 

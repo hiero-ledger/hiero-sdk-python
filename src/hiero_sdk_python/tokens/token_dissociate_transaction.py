@@ -106,12 +106,9 @@ class TokenDissociateTransaction(Transaction):
         transaction = super()._from_protobuf(transaction_body)
 
         if transaction_body.HasField("tokenDissociate"):
-            token_dissociate_body = transaction_body.tokenDissociate
-
-            if token_dissociate_body.HasField("account"):
-                transaction.account_id = AccountId._from_proto(token_dissociate_body.account)
-
-            transaction.token_ids = [TokenId._from_proto(token_proto) for token_proto in token_dissociate_body.tokens]
+            proto_tx = cls._from_proto(transaction_body.tokenDissociate)
+            transaction.account_id = proto_tx.account_id
+            transaction.token_ids = proto_tx.token_ids
 
         return transaction
 

@@ -68,7 +68,7 @@ class TokenAirdropTransaction(AbstractTokenTransferTransaction["TokenAirdropTran
         for transfer in proto.token_transfers:
             if transfer.transfers:
                 tx._init_token_transfers(TokenTransfer._from_proto(transfer))
-            elif transfer.nftTransfers:
+            if transfer.nftTransfers:
                 tx._init_nft_transfers(TokenNftTransfer._from_proto(transfer))
 
         return tx
@@ -87,13 +87,10 @@ class TokenAirdropTransaction(AbstractTokenTransferTransaction["TokenAirdropTran
         transaction = super()._from_protobuf(transaction_body)
 
         if transaction_body.HasField("tokenAirdrop"):
-            token_airdrop_body = transaction_body.tokenAirdrop
-
-            for entry in token_airdrop_body.token_transfers:
-                if entry.transfers:
-                    transaction._init_token_transfers(TokenTransfer._from_proto(entry))
-                if entry.nftTransfers:
-                    transaction._init_nft_transfers(TokenNftTransfer._from_proto(entry))
+            proto_tx = cls._from_proto(transaction_body.tokenAirdrop)
+            transaction.token_transfers = proto_tx.token_transfers
+            transaction.nft_transfers = proto_tx.nft_transfers
+            transaction._transfer_list_order = proto_tx._transfer_list_order
 
         return transaction
 
