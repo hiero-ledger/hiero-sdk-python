@@ -146,7 +146,9 @@ def test_verify_transaction_missing_matching_pair_for_one_node_returns_false(key
     entries = tx.signable_node_body_bytes_list
 
     target_body = entries[2].signable_transaction_body_bytes
-    tx._signature_map[target_body] = basic_types_pb2.SignatureMap(sigPair=[_make_signature_pair(other_key, target_body)])
+    tx._signature_map[target_body] = basic_types_pb2.SignatureMap(
+        sigPair=[_make_signature_pair(other_key, target_body)]
+    )
 
     assert key.public_key().verify_transaction(tx) is False
     assert other_key.public_key().verify_transaction(tx) is True

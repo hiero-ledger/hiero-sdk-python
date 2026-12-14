@@ -53,10 +53,7 @@ class AccountInfoFlow:
         if isinstance(key, PublicKey):
             return key
 
-        if isinstance(key, KeyList) and key.threshold is not None:
-            key_type = "threshold key"
-        else:
-            key_type = type(key).__name__
+        key_type = "threshold key" if isinstance(key, KeyList) and key.threshold is not None else type(key).__name__
 
         raise ValueError(
             f"Account {account_id} has unsupported key type {key_type}; only a single PublicKey is supported."
@@ -73,8 +70,8 @@ class AccountInfoFlow:
         Verify a raw message signature against the account's on-ledger public key.
 
         Fetches the account's key with ``AccountInfoQuery`` and calls
-        ``public_key.verify(signature, message)``. Only synchronous execution is
-        supported; no async variant is provided.
+        ``public_key.verify(signature, message)``. Note that this method takes
+        ``(message, signature)``, the reverse of ``PublicKey.verify(signature, data)``.
 
         Args:
             client (Client): The client used to query the account info.
@@ -110,8 +107,7 @@ class AccountInfoFlow:
         Verify a frozen transaction's signatures against the account's on-ledger public key.
 
         Fetches the account's key with ``AccountInfoQuery`` and delegates to
-        ``public_key.verify_transaction(transaction)``. Only synchronous execution is
-        supported; no async variant is provided.
+        ``public_key.verify_transaction(transaction)``.
 
         Args:
             client (Client): The client used to query the account info.
