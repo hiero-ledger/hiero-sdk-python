@@ -35,7 +35,11 @@ class TokenCancelAirdropTransaction(Transaction):
 
         Returns:
             TokenCancelAirdropTransaction: The current instance of the transaction for chaining.
+
+        Raises:
+            Exception: If the transaction has already been frozen.
         """
+        self._require_not_frozen()
         self.pending_airdrops = pending_airdrops
         return self
 
@@ -48,7 +52,11 @@ class TokenCancelAirdropTransaction(Transaction):
 
         Returns:
             TokenCancelAirdropTransaction: The current instance of the transaction for chaining.
+
+        Raises:
+            Exception: If the transaction has already been frozen.
         """
+        self._require_not_frozen()
         self.pending_airdrops.append(pending_airdrop)
         return self
 
@@ -58,7 +66,11 @@ class TokenCancelAirdropTransaction(Transaction):
 
         Returns:
             TokenCancelAirdropTransaction: The current instance of the transaction for chaining.
+
+        Raises:
+            Exception: If the transaction has already been frozen.
         """
+        self._require_not_frozen()
         self.pending_airdrops.clear()
         return self
 

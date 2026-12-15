@@ -74,7 +74,7 @@ class GetAccountInfoResponse:
     accountMemo: str | None = None
     ownedNfts: str | None = None
     maxAutomaticTokenAssociations: str | None = None
-    aliasKey: str | None = None
+    aliasKey: str | None = field(metadata={"nullable": True}, default=None)
     ledgerId: str | None = None
     ethereumNonce: str | None = None
     hbarAllowances: list[dict] = field(default_factory=list)
@@ -97,6 +97,15 @@ class GetMirrorNodeAccountBalanceResponse:
     """Response payload for getMirrorNodeAccountBalance."""
 
     hbars: str | None = None
+
+
+@dataclass
+class GetMirrorNodeTokenBalanceResponse:
+    """Response payload for getMirrorNodeTokenBalance."""
+
+    tokenId: str | None = None
+    balance: str | None = None
+    decimals: int | None = None
 
 
 @dataclass
