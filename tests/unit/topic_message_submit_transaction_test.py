@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from unittest.mock import MagicMock
 
 import pytest
@@ -26,6 +27,7 @@ from hiero_sdk_python.hapi.services.schedulable_transaction_body_pb2 import (
     SchedulableTransactionBody,
 )
 from hiero_sdk_python.response_code import ResponseCode
+from hiero_sdk_python.schedule.schedule_create_transaction import ScheduleCreateTransaction
 from hiero_sdk_python.tokens.custom_fixed_fee import CustomFixedFee
 from hiero_sdk_python.transaction.custom_fee_limit import CustomFeeLimit
 from hiero_sdk_python.transaction.transaction import Transaction
@@ -768,13 +770,15 @@ def test_message_submit_transaction_create_proper_content(topic_id, mock_client)
 
 
 def test_schedule_transaction_rejects_message_exceeding_chunk_size(topic_id):
-    """Test that scheduling fails when the message exceeds the chunk size."""
+    """Test that scheduling fails when the message requires multiple chunks."""
     tx = TopicMessageSubmitTransaction().set_topic_id(topic_id).set_chunk_size(10).set_message(bytes(20))
 
     with pytest.raises(
         RuntimeError,
-        match=f"Cannot schedule TopicMessageSubmitTransaction because the message "
-        f"exceeds the maximum chunk size of {tx.chunk_size} bytes",
+        match=re.escape(
+            f"Cannot schedule TopicMessageSubmitTransaction because the message "
+            f"requires {tx._total_chunks} chunks (chunk size: {tx.chunk_size} bytes)"
+        ),
     ):
         tx.schedule()
 
@@ -1098,3 +1102,68 @@ def test_from_bytes_preserves_frozen_chunks(message, chunk_size, expected_messag
 
     serialized = TransactionList.FromString(restored.to_bytes())
     assert len(serialized.transaction_list) == frozen_chunks * 2
+
+
+def test_build_scheduled_body_rejects_multi_chunk_topic_message(topic_id: TopicId) -> None:
+    """Calling build_scheduled_body() directly on a multi-chunk transaction must raise."""
+    tx = (
+        TopicMessageSubmitTransaction()
+        .set_topic_id(topic_id)
+        .set_chunk_size(16)
+        .set_message("A" * 100)  # ceil(100 / 16) == 7 chunks
+        .set_transaction_id(TransactionId.from_string("0.0.1@1700000000.0"))
+        .set_node_account_ids([AccountId(0, 0, 3)])
+    )
+
+    with pytest.raises(RuntimeError, match="requires 7 chunks"):
+        tx.build_scheduled_body()
+
+
+def test_set_scheduled_transaction_rejects_multi_chunk(topic_id: TopicId) -> None:
+    """The ScheduleCreateTransaction entry point must also reject multi-chunk bodies."""
+    tx = (
+        TopicMessageSubmitTransaction()
+        .set_topic_id(topic_id)
+        .set_chunk_size(16)
+        .set_message("A" * 100)  # ceil(100 / 16) == 7 chunks
+        .set_transaction_id(TransactionId.from_string("0.0.1@1700000000.0"))
+        .set_node_account_ids([AccountId(0, 0, 3)])
+    )
+    schedule_tx = ScheduleCreateTransaction()
+
+    with pytest.raises(RuntimeError, match="requires 7 chunks"):
+        schedule_tx.set_scheduled_transaction(tx)
+
+
+def test_schedule_recomputes_stale_chunk_count(topic_id: TopicId) -> None:
+    """schedule() must recompute chunks from current contents, not a stale cache."""
+    tx = (
+        TopicMessageSubmitTransaction()
+        .set_topic_id(topic_id)
+        .set_chunk_size(16)
+        .set_message("short")  # cached _total_chunks == 1
+        .set_transaction_id(TransactionId.from_string("0.0.1@1700000000.0"))
+        .set_node_account_ids([AccountId(0, 0, 3)])
+    )
+    assert tx._total_chunks == 1
+
+    # Mutate the message directly, bypassing set_message() so the cache goes stale.
+    tx.message = "A" * 100  # now requires 7 chunks
+    assert tx._total_chunks == 1  # stale
+
+    with pytest.raises(RuntimeError, match="requires 7 chunks"):
+        tx.schedule()
+
+
+def test_build_scheduled_body_accepts_single_chunk_topic_message(topic_id: TopicId) -> None:
+    """A single-chunk topic message must still be schedulable."""
+    tx = (
+        TopicMessageSubmitTransaction()
+        .set_topic_id(topic_id)
+        .set_message("short message")
+        .set_transaction_id(TransactionId.from_string("0.0.1@1700000000.0"))
+        .set_node_account_ids([AccountId(0, 0, 3)])
+    )
+
+    body = tx.build_scheduled_body()
+    assert body is not None

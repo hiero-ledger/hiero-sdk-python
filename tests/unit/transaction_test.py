@@ -11,6 +11,7 @@ from hiero_sdk_python.crypto.private_key import PrivateKey
 from hiero_sdk_python.exceptions import ReceiptStatusError
 from hiero_sdk_python.file.file_append_transaction import FileAppendTransaction
 from hiero_sdk_python.file.file_create_transaction import FileCreateTransaction
+from hiero_sdk_python.hapi.sdk.transaction_list_pb2 import TransactionList
 from hiero_sdk_python.hapi.services import (
     basic_types_pb2,
     consensus_submit_message_pb2,
@@ -1404,3 +1405,65 @@ def test_validate_transaction_pairs_valid_multiple_transactions_missing_pair():
             [node_a, node_b],
             bodies,
         )
+
+
+def test_from_bytes_rejects_mixed_frozen_and_template_transaction_list(file_id, transaction_id, private_key):
+    """Test that a TransactionList mixing frozen and non-frozen entries is rejected."""
+    node_account_id = AccountId(0, 0, 3)
+
+    # Frozen (prepared) entry.
+    frozen = (
+        FileAppendTransaction()
+        .set_file_id(file_id)
+        .set_contents(b"frozen-content")
+        .set_transaction_id(transaction_id)
+        .set_node_account_ids([node_account_id])
+        .freeze()
+    )
+    frozen_entries = list(TransactionList.FromString(frozen.to_bytes()).transaction_list)
+
+    # Non-frozen (template) entry of the same type.
+    template = (
+        FileAppendTransaction()
+        .set_file_id(file_id)
+        .set_contents(b"template-content")
+        .set_transaction_id(transaction_id)
+        .set_node_account_ids([node_account_id])
+    )
+    template_entries = list(TransactionList.FromString(template.to_bytes()).transaction_list)
+
+    mixed_bytes = TransactionList(transaction_list=frozen_entries + template_entries).SerializeToString()
+
+    with pytest.raises(ValueError, match="mix of frozen and non-frozen"):
+        Transaction.from_bytes(mixed_bytes)
+
+
+def test_from_bytes_restores_legacy_top_level_sig_map_as_frozen(topic_id, transaction_id, private_key):
+    """Test that a legacy bodyBytes + top-level sigMap transaction restores as frozen with signatures."""
+    node_account_id = AccountId(0, 0, 3)
+
+    tx = (
+        TopicMessageSubmitTransaction()
+        .set_topic_id(topic_id)
+        .set_message(b"legacy-sigmap-message")
+        .set_transaction_id(transaction_id)
+        .set_node_account_ids([node_account_id])
+        .freeze()
+    )
+    tx.sign(private_key)
+
+    body_bytes = tx._current_body_bytes()
+    sig_map = tx._signature_map[body_bytes]
+
+    # Legacy foreign format: bodyBytes + sigMap at the top-level Transaction,
+    # instead of the modern signedTransactionBytes wrapper.
+    legacy_transaction = transaction_pb2.Transaction(bodyBytes=body_bytes)
+    legacy_transaction.sigMap.CopyFrom(sig_map)
+    legacy_bytes = TransactionList(transaction_list=[legacy_transaction]).SerializeToString()
+
+    restored = Transaction.from_bytes(legacy_bytes)
+
+    assert type(restored) is type(tx)
+    assert restored._is_frozen
+    assert body_bytes in restored._signature_map
+    assert restored.transaction_id == tx.transaction_id
