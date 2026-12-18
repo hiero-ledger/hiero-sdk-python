@@ -33,7 +33,7 @@ from hiero_sdk_python import (
 )
 from hiero_sdk_python.account.account_create_transaction import AccountCreateTransaction
 from hiero_sdk_python.hapi.services.basic_types_pb2 import TokenType
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.tokens.supply_type import SupplyType
 from hiero_sdk_python.tokens.token_associate_transaction import (
     TokenAssociateTransaction,
@@ -258,7 +258,7 @@ def attempt_transfer_without_kyc(client, token_id, operator_id, recipient_id, op
 
     try:
         # Check balance before transfer
-        balance_before = CryptoGetAccountBalanceQuery(account_id=recipient_id).execute(client).token_balances
+        balance_before = MirrorNodeAccountBalanceQuery().set_account_id(recipient_id).execute(client).token_balances
         recipient_balance_before = balance_before.get(token_id, 0)
         print(f"Recipient's token balance before transfer: {recipient_balance_before}")
 
@@ -280,7 +280,7 @@ def attempt_transfer_without_kyc(client, token_id, operator_id, recipient_id, op
             return False
         print(f" Transfer succeeded with status: {status_name}")
         # Check balance after transfer
-        balance_after = CryptoGetAccountBalanceQuery(account_id=recipient_id).execute(client).token_balances
+        balance_after = MirrorNodeAccountBalanceQuery().set_account_id(recipient_id).execute(client).token_balances
         recipient_balance_after = balance_after.get(token_id, 0)
         print(f"Recipient's token balance after transfer: {recipient_balance_after}\n")
         return True
@@ -331,7 +331,7 @@ def transfer_token_after_kyc(client, token_id, operator_id, recipient_id, operat
 
     try:
         # Check balance before transfer
-        balance_before = CryptoGetAccountBalanceQuery(account_id=recipient_id).execute(client).token_balances
+        balance_before = MirrorNodeAccountBalanceQuery().set_account_id(recipient_id).execute(client).token_balances
         recipient_balance_before = balance_before.get(token_id, 0)
         print(f"Recipient's token balance before transfer: {recipient_balance_before}")
 
@@ -354,7 +354,7 @@ def transfer_token_after_kyc(client, token_id, operator_id, recipient_id, operat
         print(f" Transfer succeeded with status: {status_name}")
 
         # Check balance after transfer
-        balance_after = CryptoGetAccountBalanceQuery(account_id=recipient_id).execute(client).token_balances
+        balance_after = MirrorNodeAccountBalanceQuery().set_account_id(recipient_id).execute(client).token_balances
         recipient_balance_after = balance_after.get(token_id, 0)
         print(f"Recipient's token balance after transfer: {recipient_balance_after}\n")
     except Exception as e:

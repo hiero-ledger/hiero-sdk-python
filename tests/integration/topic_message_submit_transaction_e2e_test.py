@@ -14,7 +14,7 @@ from hiero_sdk_python.consensus.topic_message_submit_transaction import (
 )
 from hiero_sdk_python.crypto.private_key import PrivateKey
 from hiero_sdk_python.hbar import Hbar
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.query.topic_info_query import TopicInfoQuery
 from hiero_sdk_python.response_code import ResponseCode
 from hiero_sdk_python.tokens.custom_fixed_fee import CustomFixedFee
@@ -179,7 +179,7 @@ def test_integration_topic_message_submit_transaction_can_execute_with_custom_fe
     info = TopicInfoQuery(topic_id=topic_id).execute(env.client)
     assert info.sequence_number == 0
 
-    balance = CryptoGetAccountBalanceQuery().set_account_id(account.id).execute(env.client)
+    balance = MirrorNodeAccountBalanceQuery().set_account_id(account.id).execute(env.client)
     assert balance.hbars.to_tinybars() == Hbar(3).to_tinybars(), (
         f"Expected balance of 3 Hbar, but got {balance.hbars.to_tinybars()}"
     )
@@ -207,7 +207,7 @@ def test_integration_topic_message_submit_transaction_can_execute_with_custom_fe
     info = TopicInfoQuery(topic_id=topic_id).execute(env.client)
     assert info.sequence_number == 1
 
-    balance = CryptoGetAccountBalanceQuery().set_account_id(account.id).execute(env.client)
+    balance = MirrorNodeAccountBalanceQuery().set_account_id(account.id).execute(env.client)
     assert balance.hbars.to_tinybars() < Hbar(2).to_tinybars(), (
         f"Expected balance of less than 2 Hbar, but got {balance.hbars.to_tinybars()}"
     )
@@ -230,7 +230,7 @@ def test_integration_scheduled_topic_message_submit_transaction_can_execute_with
     info = TopicInfoQuery(topic_id=topic_id).execute(env.client)
     assert info.sequence_number == 0
 
-    balance = CryptoGetAccountBalanceQuery().set_account_id(account.id).execute(env.client)
+    balance = MirrorNodeAccountBalanceQuery().set_account_id(account.id).execute(env.client)
     assert balance.hbars.to_tinybars() == Hbar(3).to_tinybars(), (
         f"Expected balance of 3 Hbar, but got {balance.hbars.to_tinybars()}"
     )
@@ -260,7 +260,7 @@ def test_integration_scheduled_topic_message_submit_transaction_can_execute_with
     info = TopicInfoQuery(topic_id=topic_id).execute(env.client)
     assert info.sequence_number == 1
 
-    balance = CryptoGetAccountBalanceQuery().set_account_id(account.id).execute(env.client)
+    balance = MirrorNodeAccountBalanceQuery().set_account_id(account.id).execute(env.client)
     assert balance.hbars.to_tinybars() < Hbar(2).to_tinybars(), (
         f"Expected balance of less than 2 Hbar, but got {balance.hbars.to_tinybars()}"
     )
