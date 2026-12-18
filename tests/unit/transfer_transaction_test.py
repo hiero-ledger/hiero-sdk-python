@@ -12,6 +12,7 @@ from hiero_sdk_python.hapi.services.schedulable_transaction_body_pb2 import (
 from hiero_sdk_python.hbar import Hbar
 from hiero_sdk_python.hbar_unit import HbarUnit
 from hiero_sdk_python.tokens.nft_id import NftId
+from hiero_sdk_python.transaction.transaction import Transaction
 from hiero_sdk_python.transaction.transfer_transaction import TransferTransaction
 
 
@@ -1018,3 +1019,31 @@ def test_token_transfer_without_expected_decimals(mock_account_ids):
             assert token_transfer.amount == -300
         elif token_transfer.account_id == account_id_recipient:
             assert token_transfer.amount == 300
+
+
+def test_transfer_transaction_from_bytes_preserves_mixed_nft_ft_order(mock_account_ids):
+    """Test unfrozen round-trip preserves tokenTransfers order when NFT precedes fungible token."""
+    sender_id, receiver_id, node_account_id, token_id_1, token_id_2 = mock_account_ids
+
+    tx1 = (
+        TransferTransaction()
+        .add_nft_transfer(NftId(token_id_2, 1), sender_id, receiver_id)
+        .add_token_transfer(token_id_1, sender_id, -10)
+        .add_token_transfer(token_id_1, receiver_id, 10)
+    )
+    tx1.operator_account_id = sender_id
+    tx1.set_node_account_ids([node_account_id])
+
+    original_body = tx1._build_proto_body()
+    data = tx1.to_bytes()
+    tx2 = Transaction.from_bytes(data)
+
+    assert isinstance(tx2, TransferTransaction)
+    assert not tx2._is_frozen
+
+    rebuilt_body = tx2._build_proto_body()
+    assert rebuilt_body == original_body
+    assert len(rebuilt_body.tokenTransfers) == 2
+    assert len(rebuilt_body.tokenTransfers[0].nftTransfers) == 1
+    assert len(rebuilt_body.tokenTransfers[1].transfers) == 2
+    assert tx2.to_bytes() == data
