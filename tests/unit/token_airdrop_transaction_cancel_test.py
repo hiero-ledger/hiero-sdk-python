@@ -210,6 +210,30 @@ def test_clear_pending_airdrops(mock_account_ids):
     assert len(cancel_airdrop_tx.pending_airdrops) == 0
 
 
+def test_setters_require_not_frozen(mock_account_ids, mock_client):
+    """Test that the pending airdrop setters raise once the transaction is frozen."""
+    sender, receiver, _, token_id_1, token_id_2 = mock_account_ids
+    token_pending_airdrop = PendingAirdropId(sender_id=sender, receiver_id=receiver, token_id=token_id_1)
+    nft_pending_airdrop = PendingAirdropId(sender_id=sender, receiver_id=receiver, nft_id=NftId(token_id_2, 10))
+
+    cancel_airdrop_tx = TokenCancelAirdropTransaction()
+    cancel_airdrop_tx.add_pending_airdrop(token_pending_airdrop)
+    cancel_airdrop_tx.transaction_id = generate_transaction_id(sender)
+    cancel_airdrop_tx.freeze_with(mock_client)
+
+    with pytest.raises(Exception, match="Transaction is immutable"):
+        cancel_airdrop_tx.set_pending_airdrops([nft_pending_airdrop])
+
+    with pytest.raises(Exception, match="Transaction is immutable"):
+        cancel_airdrop_tx.add_pending_airdrop(nft_pending_airdrop)
+
+    with pytest.raises(Exception, match="Transaction is immutable"):
+        cancel_airdrop_tx.clear_pending_airdrops()
+
+    # The list still matches the body bytes built by freeze_with()
+    assert cancel_airdrop_tx.pending_airdrops == [token_pending_airdrop]
+
+
 def test_sign_transaction(mock_account_ids, mock_client):
     """Test signing the token cancel airdrop transaction with a private key."""
     sender, receiver, _, token_id, _ = mock_account_ids
