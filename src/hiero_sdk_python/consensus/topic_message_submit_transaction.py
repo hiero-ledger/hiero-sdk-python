@@ -193,6 +193,16 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
         transaction_body.consensusSubmitMessage.CopyFrom(consensus_submit_message_body)
         return transaction_body
 
+    def _require_single_chunk(self) -> None:
+        """Raise if this transaction cannot be scheduled as a single chunk."""
+        required_chunks = self._total_chunks if self._is_frozen else self.get_required_chunks()
+        if required_chunks > 1:
+            chunk_size = "" if self._is_frozen else f" (chunk size: {self.chunk_size} bytes)"
+            raise RuntimeError(
+                f"Cannot schedule TopicMessageSubmitTransaction because the message "
+                f"requires {required_chunks} chunks{chunk_size}"
+            )
+
     def schedule(self) -> ScheduleCreateTransaction:
         """
         Converts this transaction into a scheduled transaction.
@@ -201,13 +211,7 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
             RuntimeError: If the transaction contains multiple chunks, since
                 scheduled transactions do not support chunking.
         """
-        required_chunks = self.get_required_chunks()
-        if required_chunks > 1:
-            raise RuntimeError(
-                f"Cannot schedule TopicMessageSubmitTransaction because the message "
-                f"requires {required_chunks} chunks (chunk size: {self.chunk_size} bytes)"
-            )
-
+        self._require_single_chunk()
         return super().schedule()
 
     def build_scheduled_body(self) -> SchedulableTransactionBody:
@@ -221,13 +225,7 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
         Returns:
             SchedulableTransactionBody: The built scheduled transaction body.
         """
-        required_chunks = self.get_required_chunks()
-        if required_chunks > 1:
-            raise RuntimeError(
-                f"Cannot build scheduled body for TopicMessageSubmitTransaction because the message "
-                f"requires {required_chunks} chunks (chunk size: {self.chunk_size} bytes)"
-            )
-
+        self._require_single_chunk()
         consensus_submit_message_body = self._build_proto_body()
         schedulable_body = self.build_base_scheduled_body()
         schedulable_body.consensusSubmitMessage.CopyFrom(consensus_submit_message_body)
@@ -251,10 +249,9 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
         Restore common and topic submit message fields from transaction.
 
         Note:
-            chunkInfo is intentionally not restored into chunking state. For chunked input,
-            from_bytes exposes only the first chunk in message and recalculates _total_chunks
-            from that payload using the default chunk size. All original bodies including chunkInfo,
-            are retained for serialization and execution.
+            For chunked input, from_bytes exposes only the first chunk in message
+            and restores the original chunk count and initial transaction ID from
+            chunkInfo. All original bodies are retained for serialization and execution.
 
         Args:
             transaction_body: The parsed TransactionBody from protobuf.
@@ -280,6 +277,6 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
                     submit_message_body.chunkInfo.initialTransactionID
                 )
             else:
-                transaction._total_chunks = transaction.get_required_chunks()
+                transaction._total_chunks = 1
 
         return transaction

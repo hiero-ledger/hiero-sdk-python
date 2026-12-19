@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -1167,3 +1167,44 @@ def test_build_scheduled_body_accepts_single_chunk_topic_message(topic_id: Topic
 
     body = tx.build_scheduled_body()
     assert body is not None
+
+
+@pytest.mark.parametrize("entry_point", ["schedule", "build_scheduled_body", "set_scheduled_transaction"])
+@pytest.mark.parametrize("operation", ["none", "freeze", "execute"])
+def test_scheduling_rejects_restored_multi_chunk_message(topic_id, entry_point, operation):
+    tx = TopicMessageSubmitTransaction(topic_id=topic_id, message=b"AAAABBBBCCCC", chunk_size=4)
+    restored = _round_trip(tx)
+    if operation == "freeze":
+        restored.freeze()
+    elif operation == "execute":
+        with patch.object(Transaction, "execute"):
+            restored.execute_all(MagicMock())
+
+    assert restored.message == b"AAAA"
+    assert restored.get_required_chunks() == 1
+    with pytest.raises(RuntimeError, match="requires 3 chunks"):
+        if entry_point == "set_scheduled_transaction":
+            ScheduleCreateTransaction().set_scheduled_transaction(restored)
+        else:
+            getattr(restored, entry_point)()
+
+
+@pytest.mark.parametrize("entry_point", ["build_scheduled_body", "set_scheduled_transaction"])
+@pytest.mark.parametrize("operation", ["none", "freeze", "execute"])
+def test_scheduling_accepts_restored_large_single_chunk_message(topic_id, entry_point, operation):
+    message = b"x" * 1500
+    restored = _round_trip(TopicMessageSubmitTransaction(topic_id=topic_id, message=message, chunk_size=1500))
+    if operation == "freeze":
+        restored.freeze()
+    elif operation == "execute":
+        with patch.object(Transaction, "execute"):
+            restored.execute_all(MagicMock())
+
+    assert restored.get_required_chunks() == 2
+    if entry_point == "set_scheduled_transaction":
+        body = ScheduleCreateTransaction().set_scheduled_transaction(restored).schedulable_body
+    else:
+        body = restored.build_scheduled_body()
+
+    assert body.consensusSubmitMessage.message == message
+    assert not body.consensusSubmitMessage.HasField("chunkInfo")
