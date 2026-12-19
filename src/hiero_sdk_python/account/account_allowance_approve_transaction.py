@@ -11,6 +11,7 @@ from hiero_sdk_python.hapi.services.crypto_approve_allowance_pb2 import (
 from hiero_sdk_python.hapi.services.schedulable_transaction_body_pb2 import (
     SchedulableTransactionBody,
 )
+from hiero_sdk_python.hapi.services.transaction_pb2 import TransactionBody
 from hiero_sdk_python.hbar import Hbar
 from hiero_sdk_python.tokens.hbar_allowance import HbarAllowance
 from hiero_sdk_python.tokens.nft_id import NftId
@@ -366,3 +367,33 @@ class AccountAllowanceApproveTransaction(Transaction):
             _Method: An object containing the transaction function to approve allowances.
         """
         return _Method(transaction_func=channel.crypto.approveAllowances, query_func=None)
+
+    @classmethod
+    def _from_protobuf(cls, transaction_body: TransactionBody) -> AccountAllowanceApproveTransaction:
+        """
+        Restore an AccountAllowanceApproveTransaction from a TransactionBody protobuf.
+
+        Inverse of ``_build_proto_body``. Repeated allowance lists are restored directly.
+
+        Args:
+            transaction_body (TransactionBody): Parsed TransactionBody protobuf.
+
+        Returns:
+            AccountAllowanceApproveTransaction: The same instance with type-specific fields restored.
+        """
+        transaction = super()._from_protobuf(transaction_body)
+
+        if transaction_body.HasField("cryptoApproveAllowance"):
+            body = transaction_body.cryptoApproveAllowance
+
+            transaction.hbar_allowances = [HbarAllowance._from_proto(a) for a in body.cryptoAllowances]
+            transaction.token_allowances = [TokenAllowance._from_proto(a) for a in body.tokenAllowances]
+            transaction.nft_allowances = []
+            for proto_allowance in body.nftAllowances:
+                allowance = TokenNftAllowance._from_proto(proto_allowance)
+                # Preserve None when the approved_for_all wrapper is absent
+                if not proto_allowance.HasField("approved_for_all"):
+                    allowance.approved_for_all = None
+                transaction.nft_allowances.append(allowance)
+
+        return transaction

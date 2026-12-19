@@ -593,3 +593,75 @@ def test_serialization_round_trip_staked_account_id():
     assert tx2.transaction_id == tx1.transaction_id
     assert tx2.staked_node_id == tx1.staked_node_id
     assert tx2.staked_account_id == tx1.staked_account_id
+
+
+def test_from_bytes_round_trip_full(mock_client):
+    """
+    Verify that Transaction.from_bytes restores a fully populated
+    AccountCreateTransaction (including key tree, alias handling, scalars,
+    and the staked_id oneof) and that re-serialization is byte-identical.
+
+    Checks:
+    - Restored object is an AccountCreateTransaction
+    - key, initial_balance, receiver_signature_required, account_memo,
+      max_automatic_token_associations, decline_staking_reward and staked_node_id
+      match the original
+    - The other side of the staked_id oneof remains None
+    - restored.to_bytes() equals the original bytes (no body re-serialization)
+    """
+    # Arrange
+    key = PrivateKey.generate_ecdsa()
+    original = (
+        AccountCreateTransaction()
+        .set_key_without_alias(key)
+        .set_initial_balance(5 * 100_000_000)  # 5 HBAR in tinybars
+        .set_receiver_signature_required(True)
+        .set_account_memo("test memo")
+        .set_max_automatic_token_associations(10)
+        .set_decline_staking_reward(True)
+        .set_staked_node_id(2)
+        .freeze_with(mock_client)
+    )
+    original_bytes = original.to_bytes()
+
+    # Act
+    restored = Transaction.from_bytes(original_bytes)
+
+    # Assert
+    assert isinstance(restored, AccountCreateTransaction)
+    assert restored.key == key.public_key()
+    assert restored.initial_balance == 5 * 100_000_000
+    assert restored.receiver_signature_required is True
+    assert restored.account_memo == "test memo"
+    assert restored.max_automatic_token_associations == 10
+    assert restored.decline_staking_reward is True
+    assert restored.staked_node_id == 2
+    assert restored.staked_account_id is None
+    assert restored.to_bytes() == original_bytes
+
+
+def test_from_bytes_round_trip_unset_fields(mock_client):
+    """
+    Verify that unset optional fields are restored as None rather than
+    protobuf defaults, and that re-serialization remains byte-identical.
+
+    Checks:
+    - Restored object is an AccountCreateTransaction
+    - key, account_memo, alias, staked_account_id and staked_node_id are None
+    - restored.to_bytes() equals the original bytes
+    """
+    # Arrange
+    original = AccountCreateTransaction().freeze_with(mock_client)
+    original_bytes = original.to_bytes()
+
+    # Act
+    restored = Transaction.from_bytes(original_bytes)
+
+    # Assert
+    assert isinstance(restored, AccountCreateTransaction)
+    assert restored.key is None
+    assert restored.account_memo is None
+    assert restored.alias is None
+    assert restored.staked_account_id is None
+    assert restored.staked_node_id is None
+    assert restored.to_bytes() == original_bytes
