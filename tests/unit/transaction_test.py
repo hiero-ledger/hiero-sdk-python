@@ -1467,3 +1467,27 @@ def test_from_bytes_restores_legacy_top_level_sig_map_as_frozen(topic_id, transa
     assert restored._is_frozen
     assert body_bytes in restored._signature_map
     assert restored.transaction_id == tx.transaction_id
+
+
+def test_from_bytes_restores_legacy_unsigned_file_append_chunks(file_id, transaction_id):
+    """Test that legacy unsigned file append chunks are restored correctly."""
+    tx = (
+        FileAppendTransaction()
+        .set_file_id(file_id)
+        .set_contents(b"AAAABBBBCCCC")
+        .set_chunk_size(4)
+        .set_transaction_id(transaction_id)
+        .set_node_account_ids([AccountId(0, 0, 3)])
+        .freeze()
+    )
+    entries = [
+        transaction_pb2.Transaction(bodyBytes=body_bytes)
+        for node_bodies in tx._transaction_body_bytes.values()
+        for body_bytes in node_bodies.values()
+    ]
+
+    restored = Transaction.from_bytes(TransactionList(transaction_list=entries).SerializeToString())
+
+    assert restored._is_frozen
+    assert restored._transaction_body_bytes == tx._transaction_body_bytes
+    assert len(restored._transaction_ids) == 3

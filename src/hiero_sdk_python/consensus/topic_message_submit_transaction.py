@@ -46,6 +46,7 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
         self.message: bytes | str | None = message
         self.chunk_size: int = 1024
         self.max_chunks: int = 20
+        self._restored_chunk_count: int | None = None
         if chunk_size is not None:
             self.set_chunk_size(chunk_size)
 
@@ -105,6 +106,7 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
         """
         self._require_not_frozen()
         self.message = message
+        self._restored_chunk_count = None
         self._total_chunks = self.get_required_chunks()
         return self
 
@@ -196,8 +198,15 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
     def _require_single_chunk(self) -> None:
         """Raise if this transaction cannot be scheduled as a single chunk."""
         required_chunks = self._total_chunks if self._is_frozen else self.get_required_chunks()
+        if self._restored_chunk_count is not None:
+            # A restored message may contain only one of its original chunks.
+            required_chunks = max(required_chunks, self._restored_chunk_count)
         if required_chunks > 1:
-            chunk_size = "" if self._is_frozen else f" (chunk size: {self.chunk_size} bytes)"
+            chunk_size = (
+                ""
+                if self._is_frozen or self._restored_chunk_count is not None
+                else (f" (chunk size: {self.chunk_size} bytes)")
+            )
             raise RuntimeError(
                 f"Cannot schedule TopicMessageSubmitTransaction because the message "
                 f"requires {required_chunks} chunks{chunk_size}"
@@ -251,7 +260,8 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
         Note:
             For chunked input, from_bytes exposes only the first chunk in message
             and restores the original chunk count and initial transaction ID from
-            chunkInfo. All original bodies are retained for serialization and execution.
+            chunkInfo. Prepared bodies are retained for serialization and execution
+            when present in the input.
 
         Args:
             transaction_body: The parsed TransactionBody from protobuf.
@@ -273,6 +283,7 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
 
             if submit_message_body.HasField("chunkInfo"):
                 transaction._total_chunks = submit_message_body.chunkInfo.total
+                transaction._restored_chunk_count = submit_message_body.chunkInfo.total
                 transaction._initial_transaction_id = TransactionId._from_proto(
                     submit_message_body.chunkInfo.initialTransactionID
                 )
