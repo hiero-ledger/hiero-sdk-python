@@ -221,3 +221,27 @@ def test_protobuf_round_trip():
     proto = original._to_protobuf()
     restored = Timestamp._from_protobuf(proto)
     assert original == restored
+
+
+def test_from_date_preserves_microsecond_precision():
+    """Ensure from_date does not lose microsecond precision via float arithmetic."""
+    dt = datetime(2026, 12, 23, 0, 0, 0, 123456, tzinfo=timezone.utc)
+    ts = Timestamp.from_date(dt)
+    assert ts.seconds == 1797984000
+    assert ts.nanos == 123_456_000
+    assert ts.to_date() == dt
+
+
+def test_from_date_pre_epoch_fractional_second():
+    """Ensure pre-1970 datetimes with fractional seconds floor seconds instead of truncating toward zero."""
+    dt = datetime(1969, 12, 31, 23, 59, 59, 500000, tzinfo=timezone.utc)
+    ts = Timestamp.from_date(dt)
+    assert ts.seconds == -1
+    assert ts.nanos == 500_000_000
+    assert ts.to_date() == dt
+
+
+def test_from_date_rejects_bool():
+    """Ensure bool values are not silently accepted as int timestamps."""
+    with pytest.raises(ValueError, match="Invalid type for 'date'"):
+        Timestamp.from_date(True)

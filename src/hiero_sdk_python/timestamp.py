@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import secrets
 import time
 from datetime import datetime, timedelta, timezone
@@ -56,15 +57,15 @@ class Timestamp:
             Timestamp: A `Timestamp` instance.
         """
         if isinstance(date, datetime):
-            seconds = int(date.timestamp())
-            nanos = int((date.timestamp() % 1) * Timestamp.MAX_NS)
-        elif isinstance(date, int):
+            seconds = math.floor(date.timestamp())
+            nanos = date.microsecond * 1000
+        elif isinstance(date, int) and not isinstance(date, bool):
             seconds = date
             nanos = 0
         elif isinstance(date, str):
             parsed_date = datetime.fromisoformat(date)
-            seconds = int(parsed_date.timestamp())
-            nanos = int((parsed_date.timestamp() % 1) * Timestamp.MAX_NS)
+            seconds = math.floor(parsed_date.timestamp())
+            nanos = parsed_date.microsecond * 1000
         else:
             raise ValueError("Invalid type for 'date'. Must be datetime, int, or str.")
 
