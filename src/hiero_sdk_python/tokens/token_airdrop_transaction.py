@@ -64,17 +64,35 @@ class TokenAirdropTransaction(AbstractTokenTransferTransaction["TokenAirdropTran
         Args:
             proto (TokenAirdropTransactionBody): The protobuf TokenAirdropTransctionBody
         """
-        token_transfers: list[TokenTransfer] = []
-        nft_transfers: list[TokenNftTransfer] = []
-
+        tx = cls()
         for transfer in proto.token_transfers:
             if transfer.transfers:
-                token_transfers.extend(TokenTransfer._from_proto(transfer))
+                tx._init_token_transfers(TokenTransfer._from_proto(transfer))
+            if transfer.nftTransfers:
+                tx._init_nft_transfers(TokenNftTransfer._from_proto(transfer))
 
-            elif transfer.nftTransfers:
-                nft_transfers.extend(TokenNftTransfer._from_proto(transfer))
+        return tx
 
-        return cls(token_transfers=token_transfers, nft_transfers=nft_transfers)
+    @classmethod
+    def _from_protobuf(cls, transaction_body: transaction_pb2.TransactionBody) -> TokenAirdropTransaction:
+        """
+        Creates a TokenAirdropTransaction instance from protobuf components.
+
+        Args:
+            transaction_body (TransactionBody): The parsed TransactionBody protobuf.
+
+        Returns:
+            TokenAirdropTransaction: A new transaction instance with all fields restored.
+        """
+        transaction = super()._from_protobuf(transaction_body)
+
+        if transaction_body.HasField("tokenAirdrop"):
+            proto_tx = cls._from_proto(transaction_body.tokenAirdrop)
+            transaction.token_transfers = proto_tx.token_transfers
+            transaction.nft_transfers = proto_tx.nft_transfers
+            transaction._transfer_list_order = proto_tx._transfer_list_order
+
+        return transaction
 
     def build_transaction_body(self) -> transaction_pb2.TransactionBody:
         """
