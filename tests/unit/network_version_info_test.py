@@ -10,7 +10,8 @@ from hiero_sdk_python import NetworkVersionInfo as RootNetworkVersionInfo, Seman
 from hiero_sdk_python.hapi.services.basic_types_pb2 import SemanticVersion as SemanticVersionProto
 from hiero_sdk_python.hapi.services.network_get_version_info_pb2 import NetworkGetVersionInfoResponse
 from hiero_sdk_python.hapi.services.response_header_pb2 import ResponseHeader
-from hiero_sdk_python.network import NetworkVersionInfo, SemanticVersion
+from hiero_sdk_python.network.network_version_info import NetworkVersionInfo
+from hiero_sdk_python.network.semantic_version import SemanticVersion
 
 
 pytestmark = pytest.mark.unit

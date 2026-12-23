@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import logging
 
 from hiero_sdk_python.channels import _Channel
+from hiero_sdk_python.client.client import Client
 from hiero_sdk_python.executable import _Method
 from hiero_sdk_python.hapi.services import network_get_version_info_pb2, query_pb2, response_pb2
 from hiero_sdk_python.network.network_version_info import NetworkVersionInfo
 from hiero_sdk_python.query.query import Query
 
 
-if TYPE_CHECKING:
-    from hiero_sdk_python.client.client import Client
+logger = logging.getLogger(__name__)
 
 
 class NetworkVersionInfoQuery(Query):
@@ -34,14 +34,18 @@ class NetworkVersionInfoQuery(Query):
         Returns:
             query_pb2.Query: The protobuf query message with the inherited request header.
         """
-        query_header = self._make_request_header()
+        try:
+            query_header = self._make_request_header()
 
-        version_query = network_get_version_info_pb2.NetworkGetVersionInfoQuery()
-        version_query.header.CopyFrom(query_header)
+            version_query = network_get_version_info_pb2.NetworkGetVersionInfoQuery()
+            version_query.header.CopyFrom(query_header)
 
-        query = query_pb2.Query()
-        query.networkGetVersionInfo.CopyFrom(version_query)
-        return query
+            query = query_pb2.Query()
+            query.networkGetVersionInfo.CopyFrom(version_query)
+            return query
+        except Exception as e:
+            logger.error("Exception in _make_request: %s", e, exc_info=True)
+            raise
 
     def _get_method(self, channel: _Channel) -> _Method:
         """
