@@ -7,7 +7,7 @@ from hiero_sdk_python.contract.contract_create_transaction import ContractCreate
 from hiero_sdk_python.contract.contract_delete_transaction import ContractDeleteTransaction
 from hiero_sdk_python.contract.contract_id import ContractId
 from hiero_sdk_python.exceptions import PrecheckError
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.response_code import ResponseCode
 from tests.integration.utils import IntegrationTestEnv
 
@@ -58,7 +58,7 @@ def _delete_contract_best_effort(env: IntegrationTestEnv, contract_id: ContractI
 
 
 def test_integration_account_balance_query_can_execute(env):
-    balance = CryptoGetAccountBalanceQuery(account_id=env.operator_id).execute(env.client)
+    balance = MirrorNodeAccountBalanceQuery(account_id=env.operator_id).execute(env.client)
     assert balance is not None
     assert hasattr(balance, "hbars")
     assert balance.hbars is not None
@@ -70,7 +70,7 @@ def test_integration_contract_balance_query_can_execute(env):
     try:
         contract_id = _create_test_contract(env)
 
-        balance = CryptoGetAccountBalanceQuery().set_contract_id(contract_id).execute(env.client)
+        balance = MirrorNodeAccountBalanceQuery().set_contract_id(contract_id).execute(env.client)
 
         assert balance is not None
         assert hasattr(balance, "hbars")
@@ -83,16 +83,16 @@ def test_integration_contract_balance_query_can_execute(env):
 
 def test_integration_balance_query_raises_when_neither_source_set(env):
     with pytest.raises(PrecheckError) as err:
-        CryptoGetAccountBalanceQuery().execute(env.client)
+        MirrorNodeAccountBalanceQuery().execute(env.client)
 
     assert err.value.status == ResponseCode.INVALID_ACCOUNT_ID
 
 
 def test_integration_balance_query_with_invalid_account_id_raises(env):
     with pytest.raises(TypeError, match=r"account_id must be an AccountId\."):
-        CryptoGetAccountBalanceQuery().set_account_id("0.0.12345").execute(env.client)
+        MirrorNodeAccountBalanceQuery().set_account_id("0.0.12345").execute(env.client)
 
 
 def test_integration_balance_query_with_invalid_contract_id_raises(env):
     with pytest.raises(TypeError, match=r"contract_id must be a ContractId\."):
-        CryptoGetAccountBalanceQuery().set_contract_id("0.0.12345").execute(env.client)
+        MirrorNodeAccountBalanceQuery().set_contract_id("0.0.12345").execute(env.client)

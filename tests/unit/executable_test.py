@@ -29,7 +29,7 @@ from hiero_sdk_python.hapi.services.transaction_get_record_pb2 import Transactio
 from hiero_sdk_python.hapi.services.transaction_response_pb2 import (
     TransactionResponse as TransactionResponseProto,
 )
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.query.transaction_get_receipt_query import (
     TransactionGetReceiptQuery,
 )
@@ -469,7 +469,7 @@ def test_query_retry_on_busy():
         mock_hedera_servers(response_sequences) as client,
         patch("hiero_sdk_python.executable.time.sleep") as mock_sleep,
     ):
-        query = CryptoGetAccountBalanceQuery()
+        query = MirrorNodeAccountBalanceQuery()
         query.set_account_id(AccountId(0, 0, 1234))
 
         balance = query.execute(client)
@@ -494,7 +494,7 @@ def test_set_max_attempts_with_valid_param():
     assert transaction._max_attempts == 10
 
     # Query
-    query = CryptoGetAccountBalanceQuery()
+    query = MirrorNodeAccountBalanceQuery()
 
     assert query._max_attempts is None
     query.set_max_attempts(10)
@@ -515,7 +515,7 @@ def test_set_max_attempts_with_invalid_type(invalid_max_attempts):
         TypeError,
         match=f"max_attempts must be of type int, got {type(invalid_max_attempts).__name__}",
     ):
-        query = CryptoGetAccountBalanceQuery()
+        query = MirrorNodeAccountBalanceQuery()
         query.set_max_attempts(invalid_max_attempts)
 
 
@@ -527,7 +527,7 @@ def test_set_max_attempts_with_invalid_value(invalid_max_attempts):
         transaction.set_max_attempts(invalid_max_attempts)
 
     with pytest.raises(ValueError, match="max_attempts must be greater than 0"):
-        query = CryptoGetAccountBalanceQuery()
+        query = MirrorNodeAccountBalanceQuery()
         query.set_max_attempts(invalid_max_attempts)
 
 
@@ -543,7 +543,7 @@ def test_set_grpc_deadline_with_valid_param():
     assert returned is transaction
 
     # Query
-    query = CryptoGetAccountBalanceQuery()
+    query = MirrorNodeAccountBalanceQuery()
     assert query._grpc_deadline is None
 
     returned = query.set_grpc_deadline(20)
@@ -566,7 +566,7 @@ def test_set_grpc_deadline_with_invalid_type(invalid_grpc_deadline):
         TypeError,
         match=f"grpc_deadline must be of type Union\\[int, float\\], got {type(invalid_grpc_deadline).__name__}",
     ):
-        query = CryptoGetAccountBalanceQuery()
+        query = MirrorNodeAccountBalanceQuery()
         query.set_grpc_deadline(invalid_grpc_deadline)
 
 
@@ -580,7 +580,7 @@ def test_set_grpc_deadline_with_invalid_value(invalid_grpc_deadline):
 
     with pytest.raises(ValueError, match="grpc_deadline must be a finite value greater than 0"):
         # Query
-        query = CryptoGetAccountBalanceQuery()
+        query = MirrorNodeAccountBalanceQuery()
         query.set_grpc_deadline(invalid_grpc_deadline)
 
 
@@ -605,7 +605,7 @@ def test_set_request_timeout_with_valid_param():
     assert returned is transaction
 
     # Query
-    query = CryptoGetAccountBalanceQuery()
+    query = MirrorNodeAccountBalanceQuery()
     assert query._request_timeout is None
 
     returned = query.set_request_timeout(200)
@@ -629,7 +629,7 @@ def test_set_request_timeout_with_invalid_type(invalid_request_timeout):
         match=f"request_timeout must be of type Union\\[int, float\\], got {type(invalid_request_timeout).__name__}",
     ):
         # Query
-        query = CryptoGetAccountBalanceQuery()
+        query = MirrorNodeAccountBalanceQuery()
         query.set_request_timeout(invalid_request_timeout)
 
 
@@ -641,7 +641,7 @@ def test_set_request_timeout_with_invalid_value(invalid_request_timeout):
         transaction.set_request_timeout(invalid_request_timeout)
 
     with pytest.raises(ValueError, match="request_timeout must be a finite value greater than 0"):
-        query = CryptoGetAccountBalanceQuery()
+        query = MirrorNodeAccountBalanceQuery()
         query.set_request_timeout(invalid_request_timeout)
 
 
@@ -676,7 +676,7 @@ def test_set_min_backoff_with_valid_param():
     assert returned is transaction
 
     # Query
-    query = CryptoGetAccountBalanceQuery()
+    query = MirrorNodeAccountBalanceQuery()
     assert query._min_backoff is None
 
     returned = query.set_min_backoff(2)
@@ -699,7 +699,8 @@ def test_set_min_backoff_with_invalid_type(invalid_min_backoff):
         TypeError,
         match=f"min_backoff must be of type int or float, got {type(invalid_min_backoff).__name__}",
     ):
-        query = CryptoGetAccountBalanceQuery()
+        # Query
+        query = MirrorNodeAccountBalanceQuery()
         query.set_min_backoff(invalid_min_backoff)
 
 
@@ -711,7 +712,8 @@ def test_set_min_backoff_with_invalid_value(invalid_min_backoff):
         transaction.set_min_backoff(invalid_min_backoff)
 
     with pytest.raises(ValueError, match="min_backoff must be a finite value >= 0"):
-        query = CryptoGetAccountBalanceQuery()
+        # Query
+        query = MirrorNodeAccountBalanceQuery()
         query.set_min_backoff(invalid_min_backoff)
 
 
@@ -724,7 +726,8 @@ def test_set_min_backoff_exceeds_max_backoff():
         transaction.set_min_backoff(10)
 
     with pytest.raises(ValueError, match="min_backoff cannot exceed max_backoff"):
-        query = CryptoGetAccountBalanceQuery()
+        # Query
+        query = MirrorNodeAccountBalanceQuery()
         query.set_max_backoff(5)
 
         query.set_min_backoff(10)
@@ -742,7 +745,7 @@ def test_set_max_backoff_with_valid_param():
     assert returned is transaction
 
     # Query
-    query = CryptoGetAccountBalanceQuery()
+    query = MirrorNodeAccountBalanceQuery()
     assert query._max_backoff is None
 
     returned = query.set_max_backoff(2)
@@ -764,7 +767,7 @@ def test_set_max_backoff_with_invalid_type(invalid_max_backoff):
         TypeError,
         match=f"max_backoff must be of type int or float, got {type(invalid_max_backoff).__name__}",
     ):
-        query = CryptoGetAccountBalanceQuery()
+        query = MirrorNodeAccountBalanceQuery()
         query.set_max_backoff(invalid_max_backoff)
 
 
@@ -776,7 +779,7 @@ def test_set_max_backoff_with_invalid_value(invalid_max_backoff):
         transaction.set_max_backoff(invalid_max_backoff)
 
     with pytest.raises(ValueError, match="max_backoff must be a finite value >= 0"):
-        query = CryptoGetAccountBalanceQuery()
+        query = MirrorNodeAccountBalanceQuery()
         query.set_max_backoff(invalid_max_backoff)
 
 
@@ -789,7 +792,7 @@ def test_set_max_backoff_less_than_min_backoff():
         transaction.set_max_backoff(2)
 
     with pytest.raises(ValueError, match="max_backoff cannot be less than min_backoff"):
-        query = CryptoGetAccountBalanceQuery()
+        query = MirrorNodeAccountBalanceQuery()
         query.set_min_backoff(5)
 
         query.set_max_backoff(2)

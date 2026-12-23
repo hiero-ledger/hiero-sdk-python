@@ -34,8 +34,8 @@ from hiero_sdk_python import (
     AccountCreateTransaction,
     AccountId,
     Client,
-    CryptoGetAccountBalanceQuery,
     Hbar,
+    MirrorNodeAccountBalanceQuery,
     NftId,
     PendingAirdropId,
     PrivateKey,
@@ -196,7 +196,7 @@ def get_token_association_status(
     """Checks if the receiver account is associated with the given tokens."""
     try:
         # Query the receiver's balance, which includes token associations
-        balance = CryptoGetAccountBalanceQuery().set_account_id(receiver_id).execute(client)
+        balance = MirrorNodeAccountBalanceQuery().set_account_id(receiver_id).execute(client)
 
         associated_tokens = set(balance.token_balances.keys())
         association_status = {token_id: token_id in associated_tokens for token_id in token_ids}
@@ -251,8 +251,8 @@ def log_balances(
     print(f"\n===== {prefix} Balances =====")
 
     try:
-        operator_balance = CryptoGetAccountBalanceQuery().set_account_id(operator_id).execute(client)
-        receiver_balance = CryptoGetAccountBalanceQuery().set_account_id(receiver_id).execute(client)
+        operator_balance = MirrorNodeAccountBalanceQuery().set_account_id(operator_id).execute(client)
+        receiver_balance = MirrorNodeAccountBalanceQuery().set_account_id(receiver_id).execute(client)
     except Exception as exc:
         print(f"❌ Failed to fetch balances: {exc}")
         return

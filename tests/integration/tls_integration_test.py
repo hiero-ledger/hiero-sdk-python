@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 
 from hiero_sdk_python.client.client import Client
 from hiero_sdk_python.client.network import Network
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from tests.integration.utils import IntegrationTestEnv
 
 
@@ -150,7 +150,7 @@ def test_tls_query_execution_with_verification():
         assert env.client.is_transport_security() is True, f"TLS should be enabled for {network_name}"
 
         # Execute a query over TLS
-        balance_query = CryptoGetAccountBalanceQuery(account_id=env.operator_id)
+        balance_query = MirrorNodeAccountBalanceQuery().set_account_id(env.operator_id)
         balance = balance_query.execute(env.client)
 
         # Explicitly verify the query succeeded
@@ -192,7 +192,7 @@ def test_tls_query_execution_without_verification():
             assert node._address._get_port() == 50212, f"Node {node._account_id} should use port 50212 for TLS"
 
         # Execute a query over TLS without verification
-        balance_query = CryptoGetAccountBalanceQuery(account_id=env.operator_id)
+        balance_query = MirrorNodeAccountBalanceQuery().set_account_id(env.operator_id)
         balance = balance_query.execute(env.client)
 
         # Explicitly verify the query succeeded
@@ -258,7 +258,7 @@ def test_tls_settings_persist_across_operations():
 
         # Execute multiple queries to verify settings persist
         for i in range(3):
-            balance_query = CryptoGetAccountBalanceQuery(account_id=env.operator_id)
+            balance_query = MirrorNodeAccountBalanceQuery().set_account_id(env.operator_id)
             balance = balance_query.execute(env.client)
 
             # Verify each query succeeds

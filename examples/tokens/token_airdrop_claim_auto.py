@@ -34,8 +34,8 @@ from hiero_sdk_python import (
     AccountCreateTransaction,
     AccountId,
     Client,
-    CryptoGetAccountBalanceQuery,
     Hbar,
+    MirrorNodeAccountBalanceQuery,
     NftId,
     PrivateKey,
     ResponseCode,
@@ -196,8 +196,8 @@ def log_balances(
     print(f"\n===== {prefix} Balances =====")
 
     try:
-        operator_balance = CryptoGetAccountBalanceQuery().set_account_id(operator_id).execute(client)
-        receiver_balance = CryptoGetAccountBalanceQuery().set_account_id(receiver_id).execute(client)
+        operator_balance = MirrorNodeAccountBalanceQuery().set_account_id(operator_id).execute(client)
+        receiver_balance = MirrorNodeAccountBalanceQuery().set_account_id(receiver_id).execute(client)
     except Exception as e:  # pylint: disable=broad-exception-caught
         print(f"❌ Failed to fetch balances: {e}")
         return

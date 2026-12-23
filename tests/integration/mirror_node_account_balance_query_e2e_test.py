@@ -1,9 +1,6 @@
 """
 Integration tests for MirrorNodeAccountBalanceQuery.
 
-These tests verify the mirror-node REST replacement for
-CryptoGetAccountBalanceQuery.
-
 The mirror node is eventually consistent, so balance assertions
 after transactions wait until the expected balance is visible.
 """

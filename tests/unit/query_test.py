@@ -18,7 +18,7 @@ from hiero_sdk_python.hapi.services import (
     token_get_info_pb2,
 )
 from hiero_sdk_python.hbar import Hbar
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.query.query import Query
 from hiero_sdk_python.query.token_info_query import TokenInfoQuery
 from hiero_sdk_python.response_code import ResponseCode
@@ -32,7 +32,7 @@ pytestmark = pytest.mark.unit
 @pytest.fixture
 def query():
     """Fixture for a query that doesn't require payment"""
-    return CryptoGetAccountBalanceQuery()
+    return MirrorNodeAccountBalanceQuery()
 
 
 @pytest.fixture

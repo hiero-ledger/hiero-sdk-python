@@ -98,18 +98,18 @@ You can choose either syntax or even mix both styles in your projects.
 
 ### Querying Account Balance
 
-`CryptoGetAccountBalanceQuery` asks a consensus node and needs a configured client. For free,
+`MirrorNodeAccountBalanceQuery` asks a consensus node and needs a configured client. For free,
 operator-less reads of a committed balance, use the mirror node queries below instead; they lag
 the network by a few seconds.
 
 #### Pythonic Syntax:
 ```
-balance = CryptoGetAccountBalanceQuery(account_id=some_account_id).execute(client) print(f"Account balance: {balance.hbars} hbars")
+balance = MirrorNodeAccountBalanceQuery(account_id=some_account_id).execute(client) print(f"Account balance: {balance.hbars} hbars")
 ```
 
 #### Method Chaining:
 ```
-balance = ( CryptoGetAccountBalanceQuery() .set_account_id(some_account_id) .execute(client) ) print(f"Account balance: {balance.hbars} hbars")
+balance = ( MirrorNodeAccountBalanceQuery() .set_account_id(some_account_id) .execute(client) ) print(f"Account balance: {balance.hbars} hbars")
 ```
 
 ### Creating an Account

@@ -15,8 +15,8 @@ from hiero_sdk_python import (
     AccountCreateTransaction,
     AccountId,
     Client,
-    CryptoGetAccountBalanceQuery,
     Hbar,
+    MirrorNodeAccountBalanceQuery,
     PrivateKey,
     ResponseCode,
     TokenAssociateTransaction,
@@ -126,7 +126,7 @@ def associate_token(client, recipient_id, recipient_key, token_id):
 def account_balance_query(client, account_id):
     """Query and return token balances for an account."""
     try:
-        result = CryptoGetAccountBalanceQuery(account_id=account_id).execute(client)
+        result = MirrorNodeAccountBalanceQuery(account_id=account_id).execute(client)
         return result.token_balances
     except Exception as e:
         print(f"❌ Error fetching account balance: {e}")

@@ -197,7 +197,7 @@ Note: This snippet is a simplified illustration. Refer to the Reference Implemen
 ```python
 def _make_request(self):
     header = self._make_request_header()
-    body = crypto_get_account_balance_pb2.CryptoGetAccountBalanceQuery(
+    body = crypto_get_account_balance_pb2.MirrorNodeAccountBalanceQuery(
         header=header, accountID=self.account_id._to_proto()
     )
     return query_pb2.Query(cryptoGetAccountBalance=body)
@@ -280,7 +280,7 @@ from hiero_sdk_python.executable import _Method
 from hiero_sdk_python.hbar import Hbar
 
 
-class CryptoGetAccountBalanceQuery(Query):
+class MirrorNodeAccountBalanceQuery(Query):
     """
     Example showing how a Query subclass is structured.
     """
@@ -295,7 +295,7 @@ class CryptoGetAccountBalanceQuery(Query):
 
         header = self._make_request_header()
 
-        body = crypto_get_account_balance_pb2.CryptoGetAccountBalanceQuery()
+        body = crypto_get_account_balance_pb2.MirrorNodeAccountBalanceQuery()
         body.header.CopyFrom(header)
         body.accountID.CopyFrom(self.account_id._to_proto())
 

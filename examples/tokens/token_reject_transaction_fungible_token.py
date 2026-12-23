@@ -15,7 +15,7 @@ from hiero_sdk_python import (
 )
 from hiero_sdk_python.account.account_create_transaction import AccountCreateTransaction
 from hiero_sdk_python.hbar import Hbar
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.response_code import ResponseCode
 from hiero_sdk_python.tokens.supply_type import SupplyType
 from hiero_sdk_python.tokens.token_associate_transaction import (
@@ -132,10 +132,10 @@ def transfer_tokens(client, treasury_id, treasury_private_key, receiver_id, toke
 
 def get_token_balances(client, treasury_id, receiver_id, token_id):
     """Get token balances for both accounts."""
-    token_balance = CryptoGetAccountBalanceQuery().set_account_id(treasury_id).execute(client)
+    token_balance = MirrorNodeAccountBalanceQuery(account_id=treasury_id).execute(client)
     print(f"Token balance of treasury {treasury_id}: {token_balance.token_balances[token_id]}")
 
-    receiver_token_balance = CryptoGetAccountBalanceQuery().set_account_id(receiver_id).execute(client)
+    receiver_token_balance = MirrorNodeAccountBalanceQuery(account_id=receiver_id).execute(client)
     print(f"Token balance of receiver {receiver_id}: {receiver_token_balance.token_balances[token_id]}")
 
 
