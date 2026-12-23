@@ -9,6 +9,7 @@ from hiero_sdk_python.hbar import Hbar
 from hiero_sdk_python.query.account_info_query import AccountInfoQuery
 from hiero_sdk_python.query.transaction_record_query import TransactionRecordQuery
 from hiero_sdk_python.response_code import ResponseCode
+from hiero_sdk_python.transaction.transaction import Transaction
 
 
 @pytest.mark.integration
@@ -424,3 +425,48 @@ def test_create_account_with_high_volume_fails_with_insufficient_tx_fee(env):
     receipt = tx.execute(env.client)
 
     assert receipt.status == ResponseCode.INSUFFICIENT_TX_FEE
+
+
+@pytest.mark.integration
+def test_account_create_from_bytes_can_execute(env):
+    """
+    Verify that an AccountCreateTransaction restored via from_bytes
+    creates a valid account on the network with the expected properties.
+    """
+    # Arrange
+    new_account_key = PrivateKey.generate_ed25519().public_key()
+    initial_balance = Hbar(1)
+    memo = "Account created from bytes"
+
+    original = (
+        AccountCreateTransaction(
+            key=new_account_key,
+            initial_balance=initial_balance,
+            memo=memo,
+        )
+        .freeze_with(env.client)
+        .sign(env.operator_key)
+    )
+
+    # Round-trip
+    restored = Transaction.from_bytes(original.to_bytes())
+
+    # Assert restoration
+    assert isinstance(restored, AccountCreateTransaction)
+    assert restored.initial_balance == initial_balance.to_tinybars()
+    assert restored.account_memo == memo
+    assert str(restored.key) == str(new_account_key)
+
+    # Act
+    receipt = restored.execute(env.client)
+    assert receipt.status == ResponseCode.SUCCESS, (
+        f"Account creation failed with status: {ResponseCode(receipt.status).name}"
+    )
+    assert receipt.account_id is not None, "AccountID not found in receipt. Account may not have been created."
+
+    # Verify observable network behavior
+    info = AccountInfoQuery(account_id=receipt.account_id).execute(env.client)
+    assert info.account_id == receipt.account_id
+    assert info.account_memo == memo
+    assert info.balance == initial_balance
+    assert str(info.key) == str(new_account_key)

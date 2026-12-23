@@ -13,6 +13,7 @@ from hiero_sdk_python.account.account_allowance_delete_transaction import (
     AccountAllowanceDeleteTransaction,
 )
 from hiero_sdk_python.hbar import Hbar
+from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
 from hiero_sdk_python.query.token_nft_info_query import TokenNftInfoQuery
 from hiero_sdk_python.response_code import ResponseCode
 from hiero_sdk_python.tokens.nft_id import NftId
@@ -20,6 +21,7 @@ from hiero_sdk_python.tokens.token_associate_transaction import (
     TokenAssociateTransaction,
 )
 from hiero_sdk_python.tokens.token_mint_transaction import TokenMintTransaction
+from hiero_sdk_python.transaction.transaction import Transaction
 from hiero_sdk_python.transaction.transaction_id import TransactionId
 from hiero_sdk_python.transaction.transfer_transaction import TransferTransaction
 from tests.integration.utils import create_fungible_token, create_nft_token
@@ -554,3 +556,66 @@ def test_integration_can_approve_serial_and_delete_all_serials_in_one_transactio
         f"Transfer should have failed with SPENDER_DOES_NOT_HAVE_ALLOWANCE"
         f"status but got: {ResponseCode(transfer_receipt2.status).name}"
     )
+
+
+@pytest.mark.integration
+def test_account_allowance_approve_from_bytes_can_execute(env):
+    """
+    Verify that an AccountAllowanceApproveTransaction restored via from_bytes
+    grants a usable HBAR allowance on the network and cleans up afterward.
+    """
+    # Arrange
+    spender, receiver = _create_spender_and_receiver_accounts(env)
+    amount = Hbar(5)
+    transfer_amount = Hbar(2)
+
+    original = (
+        AccountAllowanceApproveTransaction()
+        .approve_hbar_allowance(env.operator_id, spender.id, amount)
+        .freeze_with(env.client)
+        .sign(env.operator_key)
+    )
+
+    # Round-trip
+    restored = Transaction.from_bytes(original.to_bytes())
+
+    # Assert restoration
+    assert isinstance(restored, AccountAllowanceApproveTransaction)
+    assert len(restored.hbar_allowances) == 1
+    assert restored.hbar_allowances[0].owner_account_id == env.operator_id
+    assert restored.hbar_allowances[0].spender_account_id == spender.id
+    assert restored.hbar_allowances[0].amount == amount.to_tinybars()
+
+    try:
+        # Act
+        receipt = restored.execute(env.client)
+        assert receipt.status == ResponseCode.SUCCESS
+
+        # Verify observable network behavior via an approved transfer
+        balance_before = CryptoGetAccountBalanceQuery(account_id=receiver.id).execute(env.client)
+
+        transfer_receipt = (
+            TransferTransaction()
+            .set_transaction_id(TransactionId.generate(spender.id))
+            .add_approved_hbar_transfer(env.operator_id, -transfer_amount.to_tinybars())
+            .add_hbar_transfer(receiver.id, transfer_amount.to_tinybars())
+            .freeze_with(env.client)
+            .sign(spender.key)
+            .execute(env.client)
+        )
+        assert transfer_receipt.status == ResponseCode.SUCCESS, (
+            f"Approved HBAR transfer failed with status: {ResponseCode(transfer_receipt.status).name}"
+        )
+
+        balance_after = CryptoGetAccountBalanceQuery(account_id=receiver.id).execute(env.client)
+        assert balance_after.hbars.to_tinybars() == (balance_before.hbars.to_tinybars() + transfer_amount.to_tinybars())
+    finally:
+        # Revoke operator allowance to avoid state leakage
+        revoke_receipt = (
+            AccountAllowanceApproveTransaction()
+            .approve_hbar_allowance(env.operator_id, spender.id, Hbar(0))
+            .execute(env.client)
+        )
+        assert revoke_receipt.status == ResponseCode.SUCCESS, (
+            f"HBAR allowance revocation failed with status: {ResponseCode(revoke_receipt.status).name}"
+        )

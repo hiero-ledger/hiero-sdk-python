@@ -13,6 +13,7 @@ from hiero_sdk_python.account.account_id import AccountId
 from hiero_sdk_python.hapi.services.schedulable_transaction_body_pb2 import (
     SchedulableTransactionBody,
 )
+from hiero_sdk_python.transaction.transaction import Transaction
 
 
 pytestmark = pytest.mark.unit
@@ -303,3 +304,54 @@ def test_constructor_parameter_combinations():
     delete_tx = AccountDeleteTransaction()
     assert delete_tx.account_id is None
     assert delete_tx.transfer_account_id is None
+
+
+def test_from_bytes_round_trip(mock_client, delete_params):
+    """
+    Verify that Transaction.from_bytes restores a fully populated
+    AccountDeleteTransaction and that re-serialization is byte-identical.
+
+    Checks:
+    - Restored object is an AccountDeleteTransaction
+    - account_id and transfer_account_id match the original
+    - restored.to_bytes() equals the original bytes (no body re-serialization)
+    """
+    # Arrange
+    original = AccountDeleteTransaction(
+        account_id=delete_params["account_id"],
+        transfer_account_id=delete_params["transfer_account_id"],
+    ).freeze_with(mock_client)
+    original_bytes = original.to_bytes()
+
+    # Act
+    restored = Transaction.from_bytes(original_bytes)
+
+    # Assert
+    assert isinstance(restored, AccountDeleteTransaction)
+    assert restored.account_id == delete_params["account_id"]
+    assert restored.transfer_account_id == delete_params["transfer_account_id"]
+    assert restored.to_bytes() == original_bytes
+
+
+def test_from_bytes_round_trip_unset_fields(mock_client):
+    """
+    Verify that unset optional fields are restored as None rather than
+    protobuf defaults, and that re-serialization remains byte-identical.
+
+    Checks:
+    - Restored object is an AccountDeleteTransaction
+    - account_id and transfer_account_id are None
+    - restored.to_bytes() equals the original bytes
+    """
+    # Arrange
+    original = AccountDeleteTransaction().freeze_with(mock_client)
+    original_bytes = original.to_bytes()
+
+    # Act
+    restored = Transaction.from_bytes(original_bytes)
+
+    # Assert
+    assert isinstance(restored, AccountDeleteTransaction)
+    assert restored.account_id is None
+    assert restored.transfer_account_id is None
+    assert restored.to_bytes() == original_bytes
