@@ -12,6 +12,7 @@ from hiero_sdk_python.hapi.services.schedulable_transaction_body_pb2 import (
 from hiero_sdk_python.schedule.schedule_create_transaction import ScheduleCreateTransaction
 from hiero_sdk_python.transaction.chunked_transaction import ChunkedTransaction
 from hiero_sdk_python.transaction.custom_fee_limit import CustomFeeLimit
+from hiero_sdk_python.transaction.transaction_id import TransactionId
 
 
 class TopicMessageSubmitTransaction(ChunkedTransaction):
@@ -45,6 +46,7 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
         self.message: bytes | str | None = message
         self.chunk_size: int = 1024
         self.max_chunks: int = 20
+        self._restored_chunk_count: int | None = None
         if chunk_size is not None:
             self.set_chunk_size(chunk_size)
 
@@ -104,6 +106,7 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
         """
         self._require_not_frozen()
         self.message = message
+        self._restored_chunk_count = None
         self._total_chunks = self.get_required_chunks()
         return self
 
@@ -192,25 +195,46 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
         transaction_body.consensusSubmitMessage.CopyFrom(consensus_submit_message_body)
         return transaction_body
 
+    def _require_single_chunk(self) -> None:
+        """Raise if this transaction cannot be scheduled as a single chunk."""
+        required_chunks = self._total_chunks if self._is_frozen else self.get_required_chunks()
+        if self._restored_chunk_count is not None:
+            # A restored message may contain only one of its original chunks.
+            required_chunks = max(required_chunks, self._restored_chunk_count)
+        if required_chunks > 1:
+            chunk_size = (
+                ""
+                if self._is_frozen or self._restored_chunk_count is not None
+                else (f" (chunk size: {self.chunk_size} bytes)")
+            )
+            raise RuntimeError(
+                f"Cannot schedule TopicMessageSubmitTransaction because the message "
+                f"requires {required_chunks} chunks{chunk_size}"
+            )
+
     def schedule(self) -> ScheduleCreateTransaction:
         """
         Converts this transaction into a scheduled transaction.
-        """
-        if self.message is not None and len(self._message_as_bytes()) > self.chunk_size:
-            raise RuntimeError(
-                f"Cannot schedule TopicMessageSubmitTransaction because the message exceeds "
-                f"the maximum chunk size of {self.chunk_size} bytes"
-            )
 
+        Raises:
+            RuntimeError: If the transaction contains multiple chunks, since
+                scheduled transactions do not support chunking.
+        """
+        self._require_single_chunk()
         return super().schedule()
 
     def build_scheduled_body(self) -> SchedulableTransactionBody:
         """
         Builds the scheduled transaction body for this topic message submit transaction.
 
+        Raises:
+            RuntimeError: If the transaction contains multiple chunks, since
+                scheduled transactions do not support chunking.
+
         Returns:
             SchedulableTransactionBody: The built scheduled transaction body.
         """
+        self._require_single_chunk()
         consensus_submit_message_body = self._build_proto_body()
         schedulable_body = self.build_base_scheduled_body()
         schedulable_body.consensusSubmitMessage.CopyFrom(consensus_submit_message_body)
@@ -234,10 +258,10 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
         Restore common and topic submit message fields from transaction.
 
         Note:
-            chunkInfo is intentionally not restored into chunking state. For chunked input,
-            from_bytes exposes only the first chunk in message and recalculates _total_chunks
-            from that payload using the default chunk size. All original bodies including chunkInfo,
-            are retained for serialization and execution.
+            For chunked input, from_bytes exposes only the first chunk in message
+            and restores the original chunk count and initial transaction ID from
+            chunkInfo. Prepared bodies are retained for serialization and execution
+            when present in the input.
 
         Args:
             transaction_body: The parsed TransactionBody from protobuf.
@@ -256,6 +280,14 @@ class TopicMessageSubmitTransaction(ChunkedTransaction):
             )
 
             transaction.message = submit_message_body.message
-            transaction._total_chunks = transaction.get_required_chunks()
+
+            if submit_message_body.HasField("chunkInfo"):
+                transaction._total_chunks = submit_message_body.chunkInfo.total
+                transaction._restored_chunk_count = submit_message_body.chunkInfo.total
+                transaction._initial_transaction_id = TransactionId._from_proto(
+                    submit_message_body.chunkInfo.initialTransactionID
+                )
+            else:
+                transaction._total_chunks = 1
 
         return transaction
