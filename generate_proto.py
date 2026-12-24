@@ -272,15 +272,21 @@ def parse_response_code_proto(text: str) -> list[tuple[str, int, bool]]:
     """Return (name, value, deprecated) for every member of ResponseCodeEnum, in proto order."""
     text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
     text = re.sub(r"//[^\n]*", "", text)
-    body = re.search(r"enum\s+ResponseCodeEnum\s*\{(.*?)\n\}", text, flags=re.DOTALL)
+    body = re.search(r"enum\s+ResponseCodeEnum\s*\{([^{}]*)\}", text)
     if body is None:
         raise RuntimeError("enum ResponseCodeEnum not found in response_code.proto")
 
-    member = re.compile(r"^\s*([A-Z][A-Z0-9_]*)\s*=\s*(\d+)\s*(?:\[([^\]]*)\])?\s*;", re.MULTILINE)
-    members = [
-        (m.group(1), int(m.group(2)), bool(m.group(3) and re.search(r"deprecated\s*=\s*true", m.group(3))))
-        for m in member.finditer(body.group(1))
-    ]
+    member = re.compile(r"([A-Z][A-Z0-9_]*)\s*=\s*(\d+)\s*(?:\[([^\]]*)\])?")
+    members = []
+    for statement in filter(None, (part.strip() for part in body.group(1).split(";"))):
+        if statement.startswith(("option ", "reserved ")):
+            continue
+        match = member.fullmatch(statement)
+        if match is None:
+            # Fail loudly: a skipped member would surface as UNKNOWN_CODE_n at runtime.
+            raise RuntimeError(f"cannot parse ResponseCodeEnum member: {statement!r}")
+        name, value, options = match.groups()
+        members.append((name, int(value), bool(options and re.search(r"deprecated\s*=\s*true", options))))
     if not members:
         raise RuntimeError("no members parsed from ResponseCodeEnum")
     return members
@@ -316,12 +322,14 @@ def render_response_code_members(members: list[tuple[str, int, bool]]) -> str:
 
 def replace_response_code_region(source: str, rendered: str) -> str:
     """Swap the generated region of response_code.py, leaving the hand-written shell untouched."""
-    start = source.find(RESPONSE_CODE_BEGIN.split(" (")[0])
-    end = source.find(RESPONSE_CODE_END)
-    if start == -1 or end == -1 or end < start:
-        raise RuntimeError("GENERATED MEMBERS markers not found in response_code.py")
-    start = source.rfind("\n", 0, start) + 1
-    return source[:start] + rendered + source[end + len(RESPONSE_CODE_END) :]
+    lines = source.split("\n")
+    begin_marker = RESPONSE_CODE_BEGIN.split(" (")[0]
+    begins = [i for i, line in enumerate(lines) if line.startswith(begin_marker)]
+    ends = [i for i, line in enumerate(lines) if line == RESPONSE_CODE_END]
+    if len(begins) != 1 or len(ends) != 1 or ends[0] < begins[0]:
+        raise RuntimeError("expected exactly one GENERATED MEMBERS marker pair in response_code.py")
+    lines[begins[0] : ends[0] + 1] = rendered.split("\n")
+    return "\n".join(lines)
 
 
 def generate_response_code(proto_root: Path, target: Path) -> bool:
@@ -362,12 +370,12 @@ def main():
     logging.info("Fixing imports...")
     fix_imports(out_path)
 
-    logging.info("Generating ResponseCode members...")
-    generate_response_code(cache_path, Path(RESPONSE_CODE_PATH))
-
     for d in [out_path, *out_path.rglob("*")]:
         if d.is_dir():
             (d / "__init__.py").touch()
+
+    logging.info("Generating ResponseCode members...")
+    generate_response_code(cache_path, Path(RESPONSE_CODE_PATH))
 
     print(f"✅ Successfully merged and generated HAPI at {out_path}")
 
