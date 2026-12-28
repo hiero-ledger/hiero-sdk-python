@@ -133,6 +133,18 @@ def test_build_proto_body_without_token_id():
     assert not body.HasField("token")
 
 
+def test_empty_memo_and_metadata_roundtrip(token_params):
+    tx = TokenUpdateTransaction(token_id=token_params["token_id"]).set_token_memo("").set_metadata(b"")
+
+    body = tx._build_proto_body()
+    assert body.HasField("memo")
+    assert body.HasField("metadata")
+
+    restored = TokenUpdateTransaction.from_bytes(tx.to_bytes())
+    assert restored.token_memo == ""
+    assert restored.metadata == b""
+
+
 def test_set_methods(mock_account_ids, private_key, new_token_data):
     """Test the set methods of TokenUpdateTransaction."""
     operator_id, _, _, token_id, _ = mock_account_ids
