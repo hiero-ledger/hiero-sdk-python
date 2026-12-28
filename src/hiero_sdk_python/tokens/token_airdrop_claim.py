@@ -116,26 +116,52 @@ class TokenClaimAirdropTransaction(Transaction):
         ]
 
     @classmethod
-    def _from_proto(cls, proto: TokenClaimAirdropTransactionBody) -> TokenClaimAirdropTransaction:
+    def _from_proto(
+        cls,
+        proto: TokenClaimAirdropTransactionBody,
+        *,
+        validate: bool = True,
+    ) -> TokenClaimAirdropTransaction:
         """Construct a TokenClaimAirdropTransaction from a TokenClaimAirdropTransactionBody.
 
         Args:
             proto: The protobuf message to read from.
+            validate: Whether to enforce max/duplicate validation immediately.
 
         Returns:
             TokenClaimAirdropTransaction: A new transaction instance loaded from the protobuf.
 
         Raises:
-            ValueError: If the decoded IDs violate validation rules.
+            ValueError: If ``validate`` is True and the decoded IDs violate validation rules.
         """
         pending_airdrops = [
             PendingAirdropId._from_proto(airdrop)  # type: ignore[reportPrivateUsage]  # pylint: disable=protected-access
             for airdrop in proto.pending_airdrops
         ]
         inst = cls(pending_airdrop_ids=pending_airdrops)
-        inst._validate_all(inst._pending_airdrop_ids)  # enforce max and no duplicates immediately
+        if validate:
+            inst._validate_all(inst._pending_airdrop_ids)  # enforce max and no duplicates immediately
 
         return inst
+
+    @classmethod
+    def _from_protobuf(cls, transaction_body: transaction_pb2.TransactionBody) -> TokenClaimAirdropTransaction:
+        """
+        Creates a TokenClaimAirdropTransaction instance from protobuf components.
+
+        Args:
+            transaction_body (TransactionBody): The parsed TransactionBody protobuf.
+
+        Returns:
+            TokenClaimAirdropTransaction: A new transaction instance with all fields restored.
+        """
+        transaction = super()._from_protobuf(transaction_body)
+
+        if transaction_body.HasField("tokenClaimAirdrop"):
+            proto_tx = cls._from_proto(transaction_body.tokenClaimAirdrop, validate=False)
+            transaction._pending_airdrop_ids = proto_tx._pending_airdrop_ids
+
+        return transaction
 
     def build_transaction_body(self) -> transaction_pb2.TransactionBody:  # pylint: disable=no-member
         """Build the TransactionBody for this claim.

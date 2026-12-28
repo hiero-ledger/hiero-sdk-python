@@ -18,6 +18,8 @@ Maintainers are assigned the following scopes in this repository:
 
 | Name           | GitHub ID     | Scope | LFID | Discord ID     | Email | Company Affiliation |
 | -------------- | ------------- | ----- | ---- | -------------- | ----- | ------------------- |
+| aceppaluni     | aceppaluni    |       |      |                |       |                     |
+| Daniel Ntege   | danielmarv    |       |      |                |       |                     |
 | Sophie Bulloch | exploreriii   |       |      | explorer3      |       |                     |
 | Manish Dait    | manishdait    |       |      | manish24       |       |                     |
 | MonaaEid       | MonaaEid      |       |      |                |       |                     |
