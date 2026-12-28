@@ -923,13 +923,14 @@ def test_combined_transfers_reconstruction(mock_account_ids):
     assert nft.is_approved is True
 
 
-def test_expected_decimals_field_preservation(mock_account_ids):
+@pytest.mark.parametrize("expected_decimals", [0, 8])
+def test_expected_decimals_field_preservation(mock_account_ids, expected_decimals):
     """Test that expected_decimals field is properly preserved during protobuf round-trip."""
     account_id_sender, account_id_recipient, node_account_id, token_id_1, _ = mock_account_ids
     transfer_tx = TransferTransaction()
 
-    transfer_tx.add_token_transfer_with_decimals(token_id_1, account_id_sender, -200, 8)
-    transfer_tx.add_token_transfer_with_decimals(token_id_1, account_id_recipient, 200, 8)
+    transfer_tx.add_token_transfer_with_decimals(token_id_1, account_id_sender, -200, expected_decimals)
+    transfer_tx.add_token_transfer_with_decimals(token_id_1, account_id_recipient, 200, expected_decimals)
     transfer_tx.set_node_account_ids([node_account_id])
     transfer_tx.operator_account_id = account_id_sender
 
@@ -939,7 +940,7 @@ def test_expected_decimals_field_preservation(mock_account_ids):
 
     for token_transfer in reconstructed.token_transfers[token_id_1]:
         assert token_transfer.expected_decimals is not None
-        assert token_transfer.expected_decimals == 8
+        assert token_transfer.expected_decimals == expected_decimals
         assert isinstance(token_transfer.expected_decimals, int)
 
 

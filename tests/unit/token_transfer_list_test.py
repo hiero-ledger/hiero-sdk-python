@@ -77,10 +77,10 @@ def test_token_transfer_list_add_nft_transfer(mock_account_ids):
     assert token_transfer_list.nft_transfers == [transfer]
 
 
-def test_to_proto(mock_account_ids):
+@pytest.mark.parametrize("expected_decimals", [0, 1])
+def test_to_proto(mock_account_ids, expected_decimals):
     """Test converting TokenTransferList to protobuf object"""
     sender_id, receiver_id, _, token_id_1, token_id_2 = mock_account_ids
-    expected_decimals = 1
     transfers = [TokenTransfer(token_id_1, sender_id, -10), TokenTransfer(token_id_1, receiver_id, 10)]
     nft_transfers = [TokenNftTransfer(token_id_2, sender_id, receiver_id, 1)]
 
@@ -92,6 +92,7 @@ def test_to_proto(mock_account_ids):
     assert proto.token.shardNum == token_id_1.shard
     assert proto.token.realmNum == token_id_1.realm
     assert proto.token.tokenNum == token_id_1.num
+    assert proto.HasField("expected_decimals")
     assert proto.expected_decimals.value == expected_decimals
     assert len(proto.transfers) == 2
     assert len(proto.nftTransfers) == 0
@@ -112,7 +113,7 @@ def test_to_proto(mock_account_ids):
     assert proto.token.shardNum == token_id_2.shard
     assert proto.token.realmNum == token_id_2.realm
     assert proto.token.tokenNum == token_id_2.num
-    assert proto.expected_decimals.value == 0
+    assert not proto.HasField("expected_decimals")
     assert len(proto.transfers) == 0
     assert len(proto.nftTransfers) == 1
     assert proto.nftTransfers[0].senderAccountID.accountNum == sender_id.num

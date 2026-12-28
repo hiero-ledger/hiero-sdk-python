@@ -74,7 +74,7 @@ class TokenTransferList:
         """
         proto = basic_types_pb2.TokenTransferList(
             token=self.token._to_proto(),
-            expected_decimals={"value": self.expected_decimals} if self.expected_decimals else None,
+            expected_decimals={"value": self.expected_decimals} if self.expected_decimals is not None else None,
         )
 
         for fungible_transfer in self.transfers:
