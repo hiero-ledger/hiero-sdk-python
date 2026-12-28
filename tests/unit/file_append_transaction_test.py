@@ -539,6 +539,32 @@ def test_schedule_transaction_rejects_message_exceeding_chunk_size(file_id):
         tx.schedule()
 
 
+@pytest.mark.parametrize("restored", [False, True])
+def test_build_scheduled_body_rejects_multi_chunk_append(file_id, restored):
+    """Test that the scheduled body builder rejects local and restored multi-chunk appends."""
+    tx = FileAppendTransaction(file_id=file_id, contents=b"AAAABBBBCCCC", chunk_size=4)
+
+    if restored:
+        tx.set_transaction_id(TransactionId.generate(AccountId(0, 0, 2)))
+        tx.set_node_account_ids([AccountId(0, 0, 3)])
+        tx = Transaction.from_bytes(tx.freeze().to_bytes())
+
+    with pytest.raises(RuntimeError, match="maximum chunk size"):
+        tx.build_scheduled_body()
+
+
+def test_build_scheduled_body_accepts_restored_single_chunk_above_default_size(file_id):
+    """Test that a restored single chunk is accepted even though chunk_size is not serialized."""
+    contents = bytes(5000)
+    tx = FileAppendTransaction(file_id=file_id, contents=contents, chunk_size=6000)
+    tx.set_transaction_id(TransactionId.generate(AccountId(0, 0, 2)))
+    tx.set_node_account_ids([AccountId(0, 0, 3)])
+
+    restored = Transaction.from_bytes(tx.freeze().to_bytes())
+
+    assert restored.build_scheduled_body().fileAppend.contents == contents
+
+
 @pytest.mark.parametrize("contents", [True, 0, 0.1, {}, []])
 def test_set_contents_with_invalid_types(contents):
     """Test that set_contents raises TypeError for invalid content types."""

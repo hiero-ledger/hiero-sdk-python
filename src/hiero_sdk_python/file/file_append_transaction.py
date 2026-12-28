@@ -153,16 +153,30 @@ class FileAppendTransaction(ChunkedTransaction):
         transaction_body.fileAppend.CopyFrom(file_append_body)
         return transaction_body
 
-    def schedule(self) -> ScheduleCreateTransaction:
+    def _require_single_chunk(self) -> None:
         """
-        Converts this transaction into a scheduled transaction.
+        Ensure this file append fits in one chunk.
+
+        Raises:
+            RuntimeError: If more than one chunk is required.
         """
-        if self.contents is not None and len(self.contents) > self.chunk_size:
+        # A restored transaction holds only the first chunk in `contents` and the
+        # default `chunk_size`, so count its prepared bodies (one per transaction ID).
+        required_chunks = (
+            len(self._transaction_body_bytes) if self._transaction_body_bytes else self.get_required_chunks()
+        )
+
+        if required_chunks > 1:
             raise RuntimeError(
                 f"Cannot schedule FileAppendTransaction because the contents exceeds "
                 f"the maximum chunk size of {self.chunk_size} bytes"
             )
 
+    def schedule(self) -> ScheduleCreateTransaction:
+        """
+        Converts this transaction into a scheduled transaction.
+        """
+        self._require_single_chunk()
         return super().schedule()
 
     def build_scheduled_body(self) -> SchedulableTransactionBody:
@@ -171,7 +185,11 @@ class FileAppendTransaction(ChunkedTransaction):
 
         Returns:
             SchedulableTransactionBody: The built scheduled transaction body.
+
+        Raises:
+            RuntimeError: If more than one chunk is required.
         """
+        self._require_single_chunk()
         file_append_body = self._build_proto_body()
         schedulable_body = self.build_base_scheduled_body()
         schedulable_body.fileAppend.CopyFrom(file_append_body)
