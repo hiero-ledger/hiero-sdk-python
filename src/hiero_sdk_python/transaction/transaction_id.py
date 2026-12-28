@@ -8,7 +8,7 @@ from hiero_sdk_python.account.account_id import AccountId
 from hiero_sdk_python.hapi.services import basic_types_pb2, timestamp_pb2
 
 
-# Ranges of the protobuf Timestamp fields: seconds is an int64 and nanos is an int32.
+# Protobuf seconds are int64, while nanos and nonce are int32.
 _INT64_MIN, _INT64_MAX = -(2**63), 2**63 - 1
 _INT32_MIN, _INT32_MAX = -(2**31), 2**31 - 1
 
@@ -23,6 +23,7 @@ class TransactionId:
     Attributes:
         account_id (AccountId): The AccountId of the transaction's initiator.
         valid_start (Timestamp): The valid start time of the transaction.
+        nonce (int | None): The child transaction nonce, absent for a parent transaction.
     """
 
     def __init__(
@@ -30,6 +31,7 @@ class TransactionId:
         account_id: AccountId | None = None,
         valid_start: timestamp_pb2.Timestamp | None = None,
         scheduled: bool = False,
+        nonce: int | None = None,
     ) -> None:
         """
         Initializes a TransactionId with the given account ID and valid start timestamp.
@@ -37,10 +39,13 @@ class TransactionId:
         Args:
             account_id (AccountId, optional): The account ID initiating the transaction.
             valid_start (timestamp_pb2.Timestamp, optional): The valid start time of the transaction.
+            scheduled (bool): Whether the transaction is scheduled.
+            nonce (int | None): The child transaction nonce. Zero is treated as absent.
         """
         self.account_id: AccountId | None = account_id
         self.valid_start: timestamp_pb2.Timestamp | None = valid_start
         self.scheduled = scheduled
+        self.nonce = nonce or None
 
     @classmethod
     def generate(cls, account_id: AccountId) -> TransactionId:
@@ -64,11 +69,10 @@ class TransactionId:
     @classmethod
     def from_string(cls, transaction_id_str: str) -> TransactionId:
         """
-        Parses a TransactionId from a string in the format 'account_id@seconds.nanos[?scheduled]'.
+        Parses a TransactionId from a string in the format 'account_id@seconds.nanos[?scheduled][/{nonce}]'.
 
-        This method supports the optional '?scheduled' suffix. If present, the returned
-        TransactionId will have its scheduled flag set to True. The method enforces
-        strict validation on the format and any provided suffixes.
+        The optional '?scheduled' suffix sets the scheduled flag. A child transaction
+        can include a nonce after the timestamp or the '?scheduled' suffix.
 
         Args:
             transaction_id_str (str): The string representation of the TransactionId
@@ -79,9 +83,9 @@ class TransactionId:
 
         Raises:
             ValueError: If the input string is not in the correct format, contains an invalid
-                suffix, or its seconds or nanos are not integers or are out of range
-                (seconds must fit in a signed 64-bit integer and nanos in a signed 32-bit
-                integer, as in the protobuf ``Timestamp``). The message names the part
+                suffix, or its seconds, nanos or nonce are not integers or are out of range
+                (seconds must fit in a signed 64-bit integer and nanos and nonce in a signed 32-bit
+                integer). The message names the part
                 that failed.
         """
         if not isinstance(transaction_id_str, str):
@@ -89,6 +93,11 @@ class TransactionId:
 
         original_string = transaction_id_str
         invalid_format = f"Invalid TransactionId string format: {original_string}"
+
+        transaction_id_str, separator, nonce_str = transaction_id_str.partition("/")
+        nonce = None
+        if separator:
+            nonce = cls._parse_integer_part(nonce_str, "nonce", _INT32_MIN, _INT32_MAX, invalid_format)
 
         scheduled = False
         if "?" in transaction_id_str:
@@ -112,20 +121,20 @@ class TransactionId:
             raise ValueError(invalid_format)
         seconds_str, nanos_str = timestamp_str.split(".")
 
-        seconds = cls._parse_timestamp_part(seconds_str, "seconds", _INT64_MIN, _INT64_MAX, invalid_format)
-        nanos = cls._parse_timestamp_part(nanos_str, "nanos", _INT32_MIN, _INT32_MAX, invalid_format)
+        seconds = cls._parse_integer_part(seconds_str, "seconds", _INT64_MIN, _INT64_MAX, invalid_format)
+        nanos = cls._parse_integer_part(nanos_str, "nanos", _INT32_MIN, _INT32_MAX, invalid_format)
 
         valid_start = timestamp_pb2.Timestamp(seconds=seconds, nanos=nanos)
-        return cls(account_id, valid_start, scheduled=scheduled)
+        return cls(account_id, valid_start, scheduled=scheduled, nonce=nonce)
 
     @staticmethod
-    def _parse_timestamp_part(value: str, name: str, minimum: int, maximum: int, invalid_format: str) -> int:
+    def _parse_integer_part(value: str, name: str, minimum: int, maximum: int, invalid_format: str) -> int:
         """
-        Parses the seconds or nanos part of a transaction ID string.
+        Parses an integer part of a transaction ID string.
 
         Args:
             value (str): The text of the part.
-            name (str): The name of the part ("seconds" or "nanos"), used in error messages.
+            name (str): The name of the part ("seconds", "nanos" or "nonce"), used in error messages.
             minimum (int): The smallest allowed value.
             maximum (int): The largest allowed value.
             invalid_format (str): The generic error message for the whole string.
@@ -148,12 +157,17 @@ class TransactionId:
 
     def to_string(self) -> str:
         """
-        Returns the string representation of the TransactionId in the format 'account_id@seconds.nanos'.
+        Returns the string representation of the TransactionId in the format 'account_id@seconds.nanos[?scheduled][/{nonce}]'.
 
         Returns:
             str: The string representation of the TransactionId.
         """
-        return f"{self.account_id}@{self.valid_start.seconds}.{self.valid_start.nanos}{'?scheduled' if self.scheduled else ''}"
+        result = f"{self.account_id}@{self.valid_start.seconds}.{self.valid_start.nanos}"
+        if self.scheduled:
+            result += "?scheduled"
+        if self.nonce is not None:
+            result += f"/{self.nonce}"
+        return result
 
     def _to_proto(self) -> basic_types_pb2.TransactionID:
         """
@@ -169,6 +183,8 @@ class TransactionId:
             transaction_id_proto.transactionValidStart.CopyFrom(self.valid_start)
         if self.scheduled:
             transaction_id_proto.scheduled = True
+        if self.nonce is not None:
+            transaction_id_proto.nonce = self.nonce
         return transaction_id_proto
 
     @classmethod
@@ -185,7 +201,7 @@ class TransactionId:
         account_id = AccountId._from_proto(transaction_id_proto.accountID)
         valid_start = transaction_id_proto.transactionValidStart
         scheduled = transaction_id_proto.scheduled
-        return cls(account_id, valid_start, scheduled)
+        return cls(account_id, valid_start, scheduled, transaction_id_proto.nonce)
 
     def __eq__(self, other: Any) -> bool:
         """
@@ -203,6 +219,7 @@ class TransactionId:
             and self.valid_start.seconds == other.valid_start.seconds
             and self.valid_start.nanos == other.valid_start.nanos
             and self.scheduled == other.scheduled
+            and self.nonce == other.nonce
         )
 
     def __hash__(self) -> int:
@@ -212,7 +229,7 @@ class TransactionId:
         Returns:
             int: The hash value.
         """
-        return hash((self.account_id, self.valid_start.seconds, self.valid_start.nanos, self.scheduled))
+        return hash((self.account_id, self.valid_start.seconds, self.valid_start.nanos, self.scheduled, self.nonce))
 
     def __str__(self) -> str:
         """

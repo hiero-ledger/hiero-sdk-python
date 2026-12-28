@@ -198,6 +198,27 @@ def test_equality():
     assert tx_id4 != tx_id5, "TransactionIds with different scheduled flags should not be equal"
 
 
+@pytest.mark.parametrize("suffix", ["", "?scheduled"])
+def test_child_transaction_id_nonce_round_trip(suffix):
+    parent = TransactionId.from_string(f"0.0.123@100.1{suffix}")
+    proto = parent._to_proto()
+    proto.nonce = 1
+    child = TransactionId._from_proto(proto)
+
+    assert child != parent
+    assert hash(child) != hash(parent)
+    assert child._to_proto() == proto
+    assert child.to_string() == f"{parent}/1"
+    assert TransactionId.from_string(str(child)) == child
+    assert TransactionId._from_proto(parent._to_proto()) == parent
+
+
+@pytest.mark.parametrize("nonce", ["", "abc", "1/2", "2147483648", "-2147483649"])
+def test_from_string_rejects_invalid_nonce(nonce):
+    with pytest.raises(ValueError, match="nonce"):
+        TransactionId.from_string(f"0.0.123@100.1/{nonce}")
+
+
 def test_to_proto_sets_scheduled():
     """Test that _to_proto sets the scheduled flag correctly."""
     tx_id = TransactionId.from_string("0.0.123@100.1")
