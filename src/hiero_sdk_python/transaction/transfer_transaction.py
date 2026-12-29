@@ -189,6 +189,9 @@ class TransferTransaction(AbstractTokenTransferTransaction["TransferTransaction"
             for token_transfer_list in crypto_transfer.tokenTransfers:
                 token_id = TokenId._from_proto(token_transfer_list.token)
 
+                if token_transfer_list.transfers and ("token", token_id) not in transaction._transfer_list_order:
+                    transaction._transfer_list_order.append(("token", token_id))
+
                 for transfer in token_transfer_list.transfers:
                     account_id = AccountId._from_proto(transfer.accountID)
                     amount = transfer.amount
@@ -201,6 +204,9 @@ class TransferTransaction(AbstractTokenTransferTransaction["TransferTransaction"
                     transaction.token_transfers[token_id].append(
                         TokenTransfer(token_id, account_id, amount, expected_decimals, is_approved)
                     )
+
+                if token_transfer_list.nftTransfers and ("nft", token_id) not in transaction._transfer_list_order:
+                    transaction._transfer_list_order.append(("nft", token_id))
 
                 for nft_transfer in token_transfer_list.nftTransfers:
                     sender_id = AccountId._from_proto(nft_transfer.senderAccountID)
