@@ -656,3 +656,26 @@ def test_bytes_roundtrip(token_params):
     assert copy_tx.metadata_key == original_tx.metadata_key
     assert copy_tx.metadata == original_tx.metadata
     assert copy_tx.token_key_verification_mode == original_tx.token_key_verification_mode
+
+
+def test_build_proto_body_preserves_empty_memo_and_metadata(mock_account_ids):
+    """Test that explicit empty memo/metadata values are encoded to clear them."""
+    _, _, _, token_id, _ = mock_account_ids
+
+    tx = TokenUpdateTransaction(
+        token_id=token_id,
+        token_params=TokenUpdateParams(token_memo="", metadata=b""),
+    )
+    body = tx._build_proto_body()
+    assert body.HasField("memo")
+    assert body.memo.value == ""
+    assert body.HasField("metadata")
+    assert body.metadata.value == b""
+
+    roundtrip = TokenUpdateTransaction.from_bytes(tx.to_bytes())
+    assert roundtrip.token_memo == ""
+    assert roundtrip.metadata == b""
+
+    unset_body = TokenUpdateTransaction(token_id=token_id)._build_proto_body()
+    assert not unset_body.HasField("memo")
+    assert not unset_body.HasField("metadata")
