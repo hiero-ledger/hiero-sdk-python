@@ -914,9 +914,7 @@ class Transaction(_Executable):
         self._require_not_frozen()
 
         if isinstance(fee, bool) or not isinstance(fee, (int, Hbar)):
-            raise TypeError(
-                f"transaction_fee must be int, float, Decimal, or Hbar, got {type(fee).__name__}"
-                )
+            raise TypeError(f"transaction_fee must be int, float, Decimal, or Hbar, got {type(fee).__name__}")
 
         if isinstance(fee, Hbar):
             self._transaction_fee = fee.to_tinybars()
