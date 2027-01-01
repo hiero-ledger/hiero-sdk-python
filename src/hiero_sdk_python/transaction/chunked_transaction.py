@@ -103,6 +103,9 @@ class ChunkedTransaction(Transaction, ABC):
         Raises:
             ValueError: If required chunks exceed max_chunks.
         """
+        if self._transaction_body_bytes:
+            return self._total_chunks
+
         required = self.get_required_chunks()
         if required < 1:
             raise ValueError("Transaction must require at least one chunk")

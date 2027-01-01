@@ -1008,6 +1008,9 @@ class Transaction(_Executable):
         - All signatures (if the transaction was signed)
         - Transaction state (frozen)
 
+        Validated multi-chunk legacy lists with unsigned bodyBytes are restored as
+        frozen. A single unsigned bodyBytes entry is treated as an unfrozen template.
+
         **Examples:**
 
         Basic round-trip:
@@ -1099,7 +1102,7 @@ class Transaction(_Executable):
     @staticmethod
     def _process_base_transaction(
         transaction_proto: transaction_pb2.Transaction,
-    ) -> tuple[type[Transaction], transaction_pb2.TransactionBody, transaction_contents_pb2.SignedTransaction]:
+    ) -> tuple[type[Transaction], transaction_pb2.TransactionBody, transaction_contents_pb2.SignedTransaction, bool]:
         """Parses a serialized Transaction protobuf."""
         if not isinstance(transaction_proto, transaction_pb2.Transaction):
             raise TypeError("transaction_proto must be a transaction_pb2.Transaction")
@@ -1108,6 +1111,9 @@ class Transaction(_Executable):
             signed_transaction = transaction_contents_pb2.SignedTransaction(bodyBytes=transaction_proto.bodyBytes)
             if transaction_proto.HasField("sigMap"):
                 signed_transaction.sigMap.CopyFrom(transaction_proto.sigMap)
+                is_frozen = True
+            else:
+                is_frozen = False
 
         elif transaction_proto.signedTransactionBytes:
             try:
@@ -1115,6 +1121,7 @@ class Transaction(_Executable):
                 signed_transaction.ParseFromString(transaction_proto.signedTransactionBytes)
             except Exception as e:
                 raise ValueError(f"Failed to parse signed transaction: {e}") from e
+            is_frozen = True
 
         else:
             raise ValueError("Transaction does not contain bodyBytes or signedTransactionBytes")
@@ -1133,7 +1140,7 @@ class Transaction(_Executable):
         if transaction_class is None:
             raise ValueError(f"Unknown transaction type: {transaction_type}")
 
-        return transaction_class, transaction_body, signed_transaction
+        return transaction_class, transaction_body, signed_transaction, is_frozen
 
     # For backward compatiblity only
     @staticmethod
@@ -1145,16 +1152,17 @@ class Transaction(_Executable):
         except Exception as e:
             raise ValueError(f"Failed to parse transaction bytes: {e}") from e
 
-        transaction_class, transaction_body, signed_transaction = Transaction._process_base_transaction(
+        transaction_class, transaction_body, signed_transaction, is_frozen = Transaction._process_base_transaction(
             transaction_proto
         )
 
         transaction = transaction_class._from_protobuf(transaction_body)
 
-        Transaction._restore_signatures(
+        Transaction._restore_prepared_transaction(
             transaction,
             transaction,
             signed_transaction,
+            is_frozen,
         )
 
         Transaction._lock_restored_transaction(transaction)
@@ -1167,11 +1175,19 @@ class Transaction(_Executable):
         transaction_ids: list[TransactionId] = []
         node_account_ids: list[AccountId] = []
         bodies: list[transaction_pb2.TransactionBody] = []
+        parsed_transactions: list[tuple[Transaction, transaction_contents_pb2.SignedTransaction]] = []
+        expected_is_frozen: bool | None = None
+        mixed_is_frozen = False
 
         for transaction_proto in transaction_list.transaction_list:
-            transaction_class, transaction_body, signed_transaction = Transaction._process_base_transaction(
+            transaction_class, transaction_body, signed_transaction, is_frozen = Transaction._process_base_transaction(
                 transaction_proto
             )
+
+            if expected_is_frozen is None:
+                expected_is_frozen = is_frozen
+            elif is_frozen != expected_is_frozen:
+                mixed_is_frozen = True
 
             transaction = transaction_class._from_protobuf(transaction_body)
 
@@ -1180,30 +1196,25 @@ class Transaction(_Executable):
             elif type(transaction) is not type(restored_transaction):
                 raise ValueError("TransactionList contains different transaction types")
 
-            if transaction.transaction_id is not None:
-                transaction_id = transaction.transaction_id
-
-                if transaction_id not in transaction_ids:
-                    transaction_ids.append(transaction_id)
+            transaction_id = transaction.transaction_id
+            if transaction_id is not None and transaction_id not in transaction_ids:
+                transaction_ids.append(transaction_id)
 
             if not transaction._node_account_ids.is_empty:
                 node_account_id = transaction._node_account_ids.get(0)
-
                 if node_account_id not in node_account_ids:
                     node_account_ids.append(node_account_id)
 
             bodies.append(transaction_body)
-
-            Transaction._restore_signatures(
-                restored_transaction,
-                transaction,
-                signed_transaction,
-            )
+            parsed_transactions.append((transaction, signed_transaction))
 
         if restored_transaction is None:
             raise ValueError("TransactionList contains no valid transactions")
 
         transaction_type = bodies[0].WhichOneof("data")
+        is_chunk_list = transaction_type in ("fileAppend", "consensusSubmitMessage") and len(transaction_ids) > 1
+        if mixed_is_frozen and not is_chunk_list:
+            raise ValueError("TransactionList contains a mix of frozen and non-frozen transactions")
 
         Transaction._validate_transaction_bodies(
             transaction_type=transaction_type,
@@ -1212,35 +1223,54 @@ class Transaction(_Executable):
             bodies=bodies,
         )
 
+        # SDK templates have at most one transaction ID, even with multiple nodes.
+        legacy_chunk_list = is_chunk_list and (expected_is_frozen is False or mixed_is_frozen)
+        if legacy_chunk_list and not node_account_ids:
+            raise ValueError("Cannot restore prepared chunks without node account IDs")
+
         if transaction_ids:
-            for transaction_id in transaction_ids:
-                if transaction_id not in restored_transaction._transaction_ids.get_list():
-                    restored_transaction._transaction_ids.append(transaction_id)
+            restored_transaction._transaction_ids.set_list(transaction_ids)
 
         if node_account_ids:
-            restored_transaction._node_account_ids.clear()
             restored_transaction.set_node_account_ids(node_account_ids)
+
+        restore_as_frozen = bool(expected_is_frozen) or legacy_chunk_list
+        for transaction, signed_transaction in parsed_transactions:
+            Transaction._restore_prepared_transaction(
+                restored_transaction,
+                transaction,
+                signed_transaction,
+                restore_as_frozen,
+            )
 
         Transaction._lock_restored_transaction(restored_transaction)
         return restored_transaction
 
     @staticmethod
-    def _restore_signatures(restored_transaction: Transaction, transaction: Transaction, signed_transaction) -> None:
-        """Restores signature maps and body bytes."""
+    def _restore_prepared_transaction(
+        restored_transaction: Transaction,
+        transaction: Transaction,
+        signed_transaction: transaction_contents_pb2.SignedTransaction,
+        is_frozen: bool,
+    ) -> None:
+        """Restores signature maps and body bytes.
 
-        if not signed_transaction.HasField("sigMap"):
+        Body bytes are restored for frozen transactions (regardless of whether a
+        sigMap is present) so that multi-chunk transactions can be re-executed
+        without re-freezing.
+        """
+        if not is_frozen:
             return
-
-        if signed_transaction.sigMap.sigPair:
-            restored_transaction._signature_map[signed_transaction.bodyBytes] = signed_transaction.sigMap
 
         if not transaction._transaction_ids.is_empty and not transaction._node_account_ids.is_empty:
             tx_id = transaction._transaction_ids.get(0)
-
             restored_transaction._transaction_body_bytes.setdefault(tx_id, {})
             restored_transaction._transaction_body_bytes[tx_id][transaction._node_account_ids.get(0)] = (
                 signed_transaction.bodyBytes
             )
+
+        if signed_transaction.HasField("sigMap") and signed_transaction.sigMap.sigPair:
+            restored_transaction._signature_map[signed_transaction.bodyBytes] = signed_transaction.sigMap
 
     @staticmethod
     def _lock_restored_transaction(transaction: Transaction) -> None:
