@@ -11,8 +11,8 @@ import sys
 from hiero_sdk_python import (
     AccountCreateTransaction,
     Client,
-    CryptoGetAccountBalanceQuery,
     Hbar,
+    MirrorNodeAccountBalanceQuery,
     PrivateKey,
     ResponseCode,
     TokenAirdropTransaction,
@@ -78,9 +78,11 @@ def airdrop_tokens(client, operator_account_id, operator_account_key, recipient_
     try:
         # Balances before airdrop
         sender_balances_before = (
-            CryptoGetAccountBalanceQuery(account_id=operator_account_id).execute(client).token_balances
+            MirrorNodeAccountBalanceQuery().set_account_id(operator_account_id).execute(client).token_balances
         )
-        recipient_balances_before = CryptoGetAccountBalanceQuery(account_id=recipient_id).execute(client).token_balances
+        recipient_balances_before = (
+            MirrorNodeAccountBalanceQuery().set_account_id(recipient_id).execute(client).token_balances
+        )
 
         print("\nBalances before airdrop:")
         for t in token_ids:
@@ -102,9 +104,11 @@ def airdrop_tokens(client, operator_account_id, operator_account_key, recipient_
 
         # Balances after airdrop
         sender_balances_after = (
-            CryptoGetAccountBalanceQuery(account_id=operator_account_id).execute(client).token_balances
+            MirrorNodeAccountBalanceQuery().set_account_id(operator_account_id).execute(client).token_balances
         )
-        recipient_balances_after = CryptoGetAccountBalanceQuery(account_id=recipient_id).execute(client).token_balances
+        recipient_balances_after = (
+            MirrorNodeAccountBalanceQuery().set_account_id(recipient_id).execute(client).token_balances
+        )
 
         print("\nBalances after airdrop:")
         for t in token_ids:

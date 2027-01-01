@@ -12,7 +12,7 @@ from hiero_sdk_python import (
     Client,
 )
 from hiero_sdk_python.hbar import Hbar
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.query.token_info_query import TokenInfoQuery
 from hiero_sdk_python.response_code import ResponseCode
 from hiero_sdk_python.tokens.supply_type import SupplyType
@@ -65,7 +65,7 @@ def demonstrate_zero_cost_balance_query(client, account_id):
     """
     Demonstrate cost calculation for queries that don't require payment.
 
-    CryptoGetAccountBalanceQuery is an example of a query that doesn't require payment.
+    MirrorNodeAccountBalanceQuery is an example of a query that doesn't require payment.
     For such queries:
     - get_cost() returns 0 Hbar when no payment is set
     - get_cost() returns the set payment amount when payment is set
@@ -74,7 +74,7 @@ def demonstrate_zero_cost_balance_query(client, account_id):
 
     # Case 1: No payment set - should return 0 Hbar cost
     print("When no payment is set:")
-    query_no_payment = CryptoGetAccountBalanceQuery().set_account_id(account_id)
+    query_no_payment = MirrorNodeAccountBalanceQuery().set_account_id(account_id)
 
     cost_no_payment = query_no_payment.get_cost(client)
     print(f"Cost: {cost_no_payment} Hbar")
@@ -89,7 +89,7 @@ def demonstrate_zero_cost_balance_query(client, account_id):
     # Case 2: Payment set - should return the set payment amount
     print("\nWhen custom payment is set:")
     custom_payment = Hbar(2)
-    query_with_payment = CryptoGetAccountBalanceQuery().set_account_id(account_id).set_query_payment(custom_payment)
+    query_with_payment = MirrorNodeAccountBalanceQuery().set_account_id(account_id).set_query_payment(custom_payment)
 
     cost_with_payment = query_with_payment.get_cost(client)
     print(f"Cost: {cost_with_payment} Hbar")
@@ -155,7 +155,7 @@ def query_payment():
 
     1. Setting up client with operator account
     2. Creating a fungible token with the operator account as owner
-    3. Demonstrating queries that don't require payment (CryptoGetAccountBalanceQuery)
+    3. Demonstrating queries that don't require payment (MirrorNodeAccountBalanceQuery)
     4. Demonstrating queries that do require payment (TokenInfoQuery)
     5. Comparing network-determined cost vs custom payment amount.
     """

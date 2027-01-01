@@ -6,8 +6,8 @@ from hiero_sdk_python.account.account_create_transaction import AccountCreateTra
 from hiero_sdk_python.crypto.private_key import PrivateKey
 from hiero_sdk_python.exceptions import PrecheckError
 from hiero_sdk_python.hbar import Hbar
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
 from hiero_sdk_python.query.account_info_query import AccountInfoQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.query.token_info_query import TokenInfoQuery
 from hiero_sdk_python.response_code import ResponseCode
 from tests.integration.utils import IntegrationTestEnv, create_fungible_token
@@ -36,19 +36,19 @@ def test_integration_free_query_no_cost():
         env.client.set_operator(account_id, new_private_key)
 
         # Test free query (account balance query)
-        query = CryptoGetAccountBalanceQuery(account_id)
+        query = MirrorNodeAccountBalanceQuery(account_id)
 
         # Cost should be 0 for free queries
         cost = query.get_cost(env.client)
         assert cost.to_tinybars() == 0
 
         # Execute query and verify balance wasn't deducted
-        balance_before = CryptoGetAccountBalanceQuery().set_account_id(account_id).execute(env.client)
+        balance_before = MirrorNodeAccountBalanceQuery().set_account_id(account_id).execute(env.client)
 
         balance_result = query.execute(env.client)
         assert balance_result.hbars.to_tinybars() == initial_balance.to_tinybars()
 
-        balance_after = CryptoGetAccountBalanceQuery().set_account_id(account_id).execute(env.client)
+        balance_after = MirrorNodeAccountBalanceQuery().set_account_id(account_id).execute(env.client)
 
         # Balance should remain unchanged after free query
         assert balance_before.hbars.to_tinybars() == balance_after.hbars.to_tinybars()
@@ -81,7 +81,7 @@ def test_integration_free_query_with_manual_payment():
 
         # Test free query with manual payment set
         query = (
-            CryptoGetAccountBalanceQuery().set_account_id(account_id).set_query_payment(Hbar(2))  # Set a high payment
+            MirrorNodeAccountBalanceQuery().set_account_id(account_id).set_query_payment(Hbar(2))  # Set a high payment
         )
 
         # Cost should still be 0 for free queries even with manual payment
@@ -89,12 +89,12 @@ def test_integration_free_query_with_manual_payment():
         assert cost.to_tinybars() == 0
 
         # Execute and verify no balance deduction
-        balance_before = CryptoGetAccountBalanceQuery().set_account_id(account_id).execute(env.client)
+        balance_before = MirrorNodeAccountBalanceQuery().set_account_id(account_id).execute(env.client)
 
         balance_result = query.execute(env.client)
         assert balance_result.hbars.to_tinybars() == initial_balance.to_tinybars()
 
-        balance_after = CryptoGetAccountBalanceQuery().set_account_id(account_id).execute(env.client)
+        balance_after = MirrorNodeAccountBalanceQuery().set_account_id(account_id).execute(env.client)
 
         # Balance should remain unchanged
         assert balance_before.hbars.to_tinybars() == balance_after.hbars.to_tinybars()

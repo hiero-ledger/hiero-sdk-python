@@ -15,8 +15,8 @@ from hiero_sdk_python.consensus.topic_update_transaction import TopicUpdateTrans
 from hiero_sdk_python.crypto.private_key import PrivateKey
 from hiero_sdk_python.exceptions import PrecheckError
 from hiero_sdk_python.hbar import Hbar
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
 from hiero_sdk_python.query.account_info_query import AccountInfoQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.query.topic_info_query import TopicInfoQuery
 from hiero_sdk_python.response_code import ResponseCode
 from hiero_sdk_python.tokens.custom_fixed_fee import CustomFixedFee
@@ -436,7 +436,7 @@ def test_integration_revenue_generating_topic_can_charge_tokens_with_limit(env):
     env.client.set_operator(env.operator_id, env.operator_key)
 
     # Verify the custom fee charged
-    account_balance = CryptoGetAccountBalanceQuery().set_account_id(payer_account.id).execute(env.client)
+    account_balance = MirrorNodeAccountBalanceQuery().set_account_id(payer_account.id).execute(env.client)
     assert account_balance.token_balances.get(token_id) == 0
 
 
@@ -483,7 +483,7 @@ def test_integration_revenue_generating_topic_can_charge_tokens_without_limit(en
     env.client.set_operator(env.operator_id, env.operator_key)
 
     # Verify the custom fee charged
-    account_balance = CryptoGetAccountBalanceQuery().set_account_id(payer_account.id).execute(env.client)
+    account_balance = MirrorNodeAccountBalanceQuery().set_account_id(payer_account.id).execute(env.client)
     assert account_balance.token_balances.get(token_id) == 0
 
 
@@ -607,7 +607,7 @@ def test_integration_revenue_generating_topic_does_not_charge_tokens_fee_exempt_
     env.client.set_operator(env.operator_id, env.operator_key)
 
     # Verify the custom fee is not charged
-    account_balance = CryptoGetAccountBalanceQuery().set_account_id(payer_account).execute(env.client)
+    account_balance = MirrorNodeAccountBalanceQuery().set_account_id(payer_account).execute(env.client)
     assert account_balance.token_balances.get(token_id) == 1
 
 
@@ -947,5 +947,5 @@ def test_integration_revenue_generating_topic_does_not_charge_treasuries(env):
 
     env.client.set_operator(env.operator_id, env.operator_key)
 
-    account_balance = CryptoGetAccountBalanceQuery().set_account_id(payer_account.id).execute(env.client)
+    account_balance = MirrorNodeAccountBalanceQuery().set_account_id(payer_account.id).execute(env.client)
     assert account_balance.token_balances.get(token_id) == 1

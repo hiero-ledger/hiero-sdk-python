@@ -6,7 +6,7 @@ from hiero_sdk_python.account.account_create_transaction import AccountCreateTra
 from hiero_sdk_python.crypto.private_key import PrivateKey
 from hiero_sdk_python.exceptions import PrecheckError
 from hiero_sdk_python.hbar import Hbar
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.response_code import ResponseCode
 from hiero_sdk_python.tokens.token_associate_transaction import TokenAssociateTransaction
 from hiero_sdk_python.tokens.token_wipe_transaction import TokenWipeTransaction
@@ -62,7 +62,7 @@ def test_integration_token_wipe_account_transaction_can_execute(env):
         f"Token transfer failed with status: {ResponseCode(receipt.status).name}"
     )
 
-    query_transaction = CryptoGetAccountBalanceQuery(account_id)
+    query_transaction = MirrorNodeAccountBalanceQuery().set_account_id(account_id)
     balance = query_transaction.execute(env.client)
 
     assert balance.token_balances is not None and balance.token_balances[token_id] == 10
@@ -74,7 +74,7 @@ def test_integration_token_wipe_account_transaction_can_execute(env):
 
     assert receipt.status == ResponseCode.SUCCESS, f"Token wipe failed with status: {ResponseCode(receipt.status).name}"
 
-    query_transaction = CryptoGetAccountBalanceQuery(account_id)
+    query_transaction = MirrorNodeAccountBalanceQuery().set_account_id(account_id)
     balance = query_transaction.execute(env.client)
 
     assert balance.token_balances is not None and balance.token_balances[token_id] == 0
@@ -128,7 +128,7 @@ def test_integration_token_wipe_transaction_no_token_id(env):
         f"Token transfer failed with status: {ResponseCode(receipt.status).name}"
     )
 
-    query_transaction = CryptoGetAccountBalanceQuery(account_id)
+    query_transaction = MirrorNodeAccountBalanceQuery().set_account_id(account_id)
     balance = query_transaction.execute(env.client)
 
     assert balance.token_balances is not None and balance.token_balances[token_id] == 10
@@ -140,7 +140,7 @@ def test_integration_token_wipe_transaction_no_token_id(env):
     with pytest.raises(PrecheckError, match="failed precheck with status: INVALID_TOKEN_ID"):
         wipe_transaction.execute(env.client)
 
-    query_transaction = CryptoGetAccountBalanceQuery(account_id)
+    query_transaction = MirrorNodeAccountBalanceQuery().set_account_id(account_id)
     balance = query_transaction.execute(env.client)
 
     assert balance.token_balances is not None and balance.token_balances[token_id] == 10
@@ -194,7 +194,7 @@ def test_integration_token_wipe_transaction_no_account_id(env):
         f"Token transfer failed with status: {ResponseCode(receipt.status).name}"
     )
 
-    query_transaction = CryptoGetAccountBalanceQuery(account_id)
+    query_transaction = MirrorNodeAccountBalanceQuery().set_account_id(account_id)
     balance = query_transaction.execute(env.client)
 
     assert balance.token_balances is not None and balance.token_balances[token_id] == 10
@@ -206,7 +206,7 @@ def test_integration_token_wipe_transaction_no_account_id(env):
     with pytest.raises(PrecheckError, match="failed precheck with status: INVALID_ACCOUNT_ID"):
         wipe_transaction.execute(env.client)
 
-    query_transaction = CryptoGetAccountBalanceQuery(account_id)
+    query_transaction = MirrorNodeAccountBalanceQuery().set_account_id(account_id)
     balance = query_transaction.execute(env.client)
 
     assert balance.token_balances is not None and balance.token_balances[token_id] == 10
@@ -260,7 +260,7 @@ def test_integration_token_wipe_transaction_no_amount(env):
         f"Token transfer failed with status: {ResponseCode(receipt.status).name}"
     )
 
-    query_transaction = CryptoGetAccountBalanceQuery(account_id)
+    query_transaction = MirrorNodeAccountBalanceQuery().set_account_id(account_id)
     balance = query_transaction.execute(env.client)
 
     assert balance.token_balances is not None and balance.token_balances[token_id] == 10
@@ -272,7 +272,7 @@ def test_integration_token_wipe_transaction_no_amount(env):
 
     assert receipt.status == ResponseCode.SUCCESS, f"Token wipe failed with status: {ResponseCode(receipt.status).name}"
 
-    query_transaction = CryptoGetAccountBalanceQuery(account_id)
+    query_transaction = MirrorNodeAccountBalanceQuery().set_account_id(account_id)
     balance = query_transaction.execute(env.client)
 
     assert balance.token_balances is not None and balance.token_balances[token_id] == 10
@@ -326,7 +326,7 @@ def test_integration_token_wipe_account_transaction_not_zero_tokens_at_delete(en
         f"Token transfer failed with status: {ResponseCode(receipt.status).name}"
     )
 
-    query_transaction = CryptoGetAccountBalanceQuery(account_id)
+    query_transaction = MirrorNodeAccountBalanceQuery().set_account_id(account_id)
     balance = query_transaction.execute(env.client)
 
     assert balance.token_balances is not None and balance.token_balances[token_id] == 20
@@ -338,7 +338,7 @@ def test_integration_token_wipe_account_transaction_not_zero_tokens_at_delete(en
 
     assert receipt.status == ResponseCode.SUCCESS, f"Token wipe failed with status: {ResponseCode(receipt.status).name}"
 
-    query_transaction = CryptoGetAccountBalanceQuery(account_id)
+    query_transaction = MirrorNodeAccountBalanceQuery().set_account_id(account_id)
     balance = query_transaction.execute(env.client)
 
     assert balance.token_balances is not None and balance.token_balances[token_id] == 10

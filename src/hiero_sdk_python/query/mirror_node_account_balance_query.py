@@ -20,6 +20,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
+from hiero_sdk_python import ContractId
 from hiero_sdk_python.account.account_id import AccountId
 from hiero_sdk_python.account.account_mirror_node_balance import (
     MirrorNodeAccountBalance,
@@ -27,6 +28,7 @@ from hiero_sdk_python.account.account_mirror_node_balance import (
 from hiero_sdk_python.client.client import Client
 from hiero_sdk_python.exceptions import PrecheckError
 from hiero_sdk_python.query._mirror_node_rest import to_account_id_param
+from hiero_sdk_python.query.query import Query
 from hiero_sdk_python.response_code import ResponseCode
 
 
@@ -45,11 +47,24 @@ class MirrorNodeAccountBalanceQuery:
     Only the HBAR balance is returned.
     """
 
-    def __init__(self, account_id: AccountId | None = None) -> None:
+    def __init__(
+        self,
+        account_id: AccountId | None = None,
+        contract_id: ContractId | None = None,
+    ) -> None:
         if account_id is not None and not isinstance(account_id, AccountId):
-            raise TypeError("account_id must be an AccountId")
+            raise TypeError("account_id must be an AccountId.")
+
+        if contract_id is not None and not isinstance(contract_id, ContractId):
+            raise TypeError("contract_id must be a ContractId.")
 
         self._account_id: AccountId | None = account_id
+        self._contract_id: ContractId | None = contract_id
+
+        # Contract ID takes precedence when both are provided.
+        if contract_id is not None:
+            self._account_id = None
+
         self._max_attempts: int = 10
         self._max_backoff: float = 8.0
 
@@ -80,7 +95,7 @@ class MirrorNodeAccountBalanceQuery:
             raise ValueError("account_id must not be None")
 
         if not isinstance(account_id, AccountId):
-            raise TypeError("account_id must be an AccountId instance")
+            raise TypeError("account_id must be an AccountId.")
 
         self._account_id = account_id
         return self
@@ -164,6 +179,66 @@ class MirrorNodeAccountBalanceQuery:
         Determine whether an HTTP status code should be retried.
         """
         return status_code == 408 or status_code == 429 or 500 <= status_code < 600
+
+    def _is_payment_required(self) -> bool:
+        """
+        Determine whether this query requires payment.
+
+        Returns:
+            False, because Mirror Node queries do not require payment.
+        """
+        return False
+
+    @property
+    def contract_id(self) -> ContractId | None:
+        """Return the contract ID."""
+        return self._contract_id
+
+    def set_contract_id(
+        self,
+        contract_id: ContractId,
+    ) -> MirrorNodeAccountBalanceQuery:
+        """
+        Set the contract ID and clear the account ID.
+
+        Args:
+            contract_id: The contract ID.
+
+        Returns:
+            This query instance.
+
+        Raises:
+            ValueError: If contract_id is None.
+            TypeError: If contract_id is not a ContractId.
+        """
+        if contract_id is None:
+            raise ValueError("contract_id must not be None")
+
+        if not isinstance(contract_id, ContractId):
+            raise TypeError("contract_id must be a ContractId.")
+
+        self._contract_id = contract_id
+        self._account_id = None
+
+        return self
+
+    def _make_request(self) -> Query:
+        """
+        Build the account balance query protobuf.
+
+        Returns:
+            Query: The constructed protobuf query.
+        """
+        request = Query()
+        balance_query = request.cryptogetAccountBalance
+
+        if self._account_id is not None:
+            balance_query.accountID.CopyFrom(self._account_id._to_proto())
+
+        elif self._contract_id is not None:
+            balance_query.contractID.CopyFrom(self._contract_id._to_proto())
+
+        return request
 
     def execute(
         self,

@@ -16,8 +16,8 @@ from hiero_sdk_python import (
     AccountCreateTransaction,
     AccountId,
     Client,
-    CryptoGetAccountBalanceQuery,
     Hbar,
+    MirrorNodeAccountBalanceQuery,
     PrivateKey,
     ResponseCode,
     TransferTransaction,
@@ -123,7 +123,7 @@ def transfer_hbar_with_object(client, operator_id, recipient_id, operator_key):
 def get_balance(client, account_id, when=""):
     """Query and display account balance."""
     try:
-        balance = CryptoGetAccountBalanceQuery(account_id=account_id).execute(client).hbars
+        balance = MirrorNodeAccountBalanceQuery(account_id=account_id).execute(client).hbars
         print(f"Recipient account balance{when}: {balance} hbars")
         return balance
     except Exception as e:

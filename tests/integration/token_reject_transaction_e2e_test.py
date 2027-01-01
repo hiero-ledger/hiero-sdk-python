@@ -6,7 +6,7 @@ from hiero_sdk_python.account.account_create_transaction import AccountCreateTra
 from hiero_sdk_python.crypto.private_key import PrivateKey
 from hiero_sdk_python.exceptions import PrecheckError
 from hiero_sdk_python.hbar import Hbar
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.query.token_nft_info_query import TokenNftInfoQuery
 from hiero_sdk_python.response_code import ResponseCode
 from hiero_sdk_python.tokens.nft_id import NftId
@@ -77,7 +77,7 @@ def test_integration_token_reject_transaction_can_execute(env):
     )
 
     # Verify the balance of the new account is 0
-    balance = CryptoGetAccountBalanceQuery(account_id).execute(env.client)
+    balance = MirrorNodeAccountBalanceQuery().set_account_id(account_id).execute(env.client)
     assert (
         balance.token_balances is not None
         and balance.token_balances.get(token1) == 0
@@ -85,7 +85,7 @@ def test_integration_token_reject_transaction_can_execute(env):
     )
 
     # Verify the balance of the operator account is the same as the initial balance
-    balance = CryptoGetAccountBalanceQuery(env.client.operator_account_id).execute(env.client)
+    balance = MirrorNodeAccountBalanceQuery().set_account_id(env.client.operator_account_id).execute(env.client)
     assert (
         balance.token_balances is not None
         and balance.token_balances.get(token1) == 1000
@@ -170,7 +170,7 @@ def test_integration_token_reject_transaction_can_execute_for_nft(env):
     )
 
     # Verify the balance is decremented by 1 for each token
-    balance = CryptoGetAccountBalanceQuery(account_id).execute(env.client)
+    balance = MirrorNodeAccountBalanceQuery().set_account_id(account_id).execute(env.client)
     assert balance.token_balances and balance.token_balances.get(nft_id_1) == 1, (
         f"Expected 1 NFT for token {nft_id_1}, got {balance.token_balances.get(nft_id_1)}"
     )
@@ -274,7 +274,7 @@ def test_integration_token_reject_transaction_can_execute_for_ft_and_nft_paralle
         f"Token rejection failed with status: {ResponseCode(receipt.status).name}"
     )
 
-    balance = CryptoGetAccountBalanceQuery(account_id).execute(env.client)
+    balance = MirrorNodeAccountBalanceQuery().set_account_id(account_id).execute(env.client)
     assert balance.token_balances and balance.token_balances.get(token_id_1) == 0, (
         f"Expected token balance to be 0 for token {token_id_1}, got {balance.token_balances.get(token_id_1)}"
     )
@@ -282,7 +282,7 @@ def test_integration_token_reject_transaction_can_execute_for_ft_and_nft_paralle
         f"Expected token balance to be 0 for token {token_id_2}, got {balance.token_balances.get(token_id_2)}"
     )
 
-    balance = CryptoGetAccountBalanceQuery(env.operator_id).execute(env.client)
+    balance = MirrorNodeAccountBalanceQuery().set_account_id(env.operator_id).execute(env.client)
     assert balance.token_balances and balance.token_balances.get(token_id_1) == 1000, (
         f"Expected token balance to be 1000 for token {token_id_1}, got {balance.token_balances.get(token_id_1)}"
     )
@@ -1033,7 +1033,7 @@ def test_token_reject_transaction_receiver_sig_required_nft(env):
     )
 
     # Verify the balance is decremented by 1
-    token_balance = CryptoGetAccountBalanceQuery(account_id=receiver_id).execute(env.client)
+    token_balance = MirrorNodeAccountBalanceQuery().set_account_id(receiver_id).execute(env.client)
     assert token_balance.token_balances.get(nft_token_id) == 1, (
         f"Expected NFT balance to be 1, got {token_balance.token_balances.get(nft_token_id)}"
     )
@@ -1111,13 +1111,13 @@ def test_token_reject_transaction_receiver_sig_required_fungible(env):
     )
 
     # Verify the balance of the receiver is 0
-    receiver_balance = CryptoGetAccountBalanceQuery(account_id=receiver_id).execute(env.client)
+    receiver_balance = MirrorNodeAccountBalanceQuery().set_account_id(receiver_id).execute(env.client)
     assert receiver_balance.token_balances.get(fungible_token_id) == 0, (
         f"Expected token balance to be 0, got {receiver_balance.token_balances.get(fungible_token_id)}"
     )
 
     # Verify the tokens are transferred back to the treasury
-    treasury_balance = CryptoGetAccountBalanceQuery(account_id=treasury_id).execute(env.client)
+    treasury_balance = MirrorNodeAccountBalanceQuery().set_account_id(treasury_id).execute(env.client)
     assert treasury_balance.token_balances.get(fungible_token_id) == 1000, (
         f"Expected treasury token balance to be 1000, got {treasury_balance.token_balances.get(fungible_token_id)}"
     )

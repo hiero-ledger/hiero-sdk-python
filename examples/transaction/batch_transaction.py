@@ -13,7 +13,7 @@ from hiero_sdk_python import (
     AccountCreateTransaction,
     BatchTransaction,
     Client,
-    CryptoGetAccountBalanceQuery,
+    MirrorNodeAccountBalanceQuery,
     PrivateKey,
     ResponseCode,
     TokenCreateTransaction,
@@ -28,7 +28,7 @@ load_dotenv()
 
 
 def get_balance(client, account_id, token_id):
-    tokens_balance = CryptoGetAccountBalanceQuery(account_id=account_id).execute(client).token_balances
+    tokens_balance = MirrorNodeAccountBalanceQuery(account_id=account_id).execute(client).token_balances
 
     print(f"Account: {account_id}: {tokens_balance[token_id] if tokens_balance else 0}")
 

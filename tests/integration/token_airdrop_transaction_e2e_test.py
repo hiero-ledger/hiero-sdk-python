@@ -5,7 +5,7 @@ import pytest
 from hiero_sdk_python.account.account_create_transaction import AccountCreateTransaction
 from hiero_sdk_python.crypto.private_key import PrivateKey
 from hiero_sdk_python.hbar import Hbar
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.response_code import ResponseCode
 from hiero_sdk_python.tokens.token_airdrop_transaction import TokenAirdropTransaction
 from hiero_sdk_python.tokens.token_associate_transaction import TokenAssociateTransaction
@@ -47,7 +47,7 @@ def test_integration_token_airdrop_transaction_can_execute(env):
 
     assert new_account_id is not None
 
-    balance_before_tx = CryptoGetAccountBalanceQuery(account_id=new_account_id).execute(env.client)
+    balance_before_tx = MirrorNodeAccountBalanceQuery().set_account_id(new_account_id).execute(env.client)
 
     token_id = create_fungible_token(env)
     assert token_id is not None
@@ -70,7 +70,7 @@ def test_integration_token_airdrop_transaction_can_execute(env):
     airdrop_tx.sign(env.client.operator_private_key)
     airdrop_receipt = airdrop_tx.execute(env.client)
 
-    balance_after_tx = CryptoGetAccountBalanceQuery(account_id=new_account_id).execute(env.client)
+    balance_after_tx = MirrorNodeAccountBalanceQuery().set_account_id(new_account_id).execute(env.client)
 
     assert airdrop_receipt.status == ResponseCode.SUCCESS, (
         f"Token airdrop failed with status: {ResponseCode(airdrop_receipt.status).name}"

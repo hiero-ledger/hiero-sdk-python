@@ -3,7 +3,7 @@ from __future__ import annotations
 from pytest import fixture, mark
 
 from hiero_sdk_python.crypto.private_key import PrivateKey
-from hiero_sdk_python.query.account_balance_query import CryptoGetAccountBalanceQuery
+from hiero_sdk_python.query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
 from hiero_sdk_python.query.token_info_query import TokenInfoQuery
 from hiero_sdk_python.response_code import ResponseCode
 from hiero_sdk_python.tokens.token_associate_transaction import TokenAssociateTransaction
@@ -111,7 +111,9 @@ def test_transfer_before_pause(env, account: Account, pausable_token):
     # Uses associate and transfer util
     env.associate_and_transfer(account.id, account.key, pausable_token, 10)
 
-    balance = CryptoGetAccountBalanceQuery(account.id).execute(env.client).token_balances[pausable_token]
+    balance = (
+        MirrorNodeAccountBalanceQuery().set_account_id(account.id).execute(env.client).token_balances[pausable_token]
+    )
     assert balance == 10
 
 

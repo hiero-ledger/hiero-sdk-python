@@ -38,7 +38,7 @@ A sample file is provided: [.env.example](https://github.com/hiero-ledger/hiero-
 ```python
 import os
 from dotenv import load_dotenv
-from hiero_sdk_python import Network, Client, CryptoGetAccountBalanceQuery, AccountId, PrivateKey
+from hiero_sdk_python import Network, Client, MirrorNodeAccountBalanceQuery, AccountId, PrivateKey
 
 # Connect to testnet
 load_dotenv()
@@ -51,7 +51,7 @@ operator_key = PrivateKey.from_string(os.getenv("OPERATOR_KEY", ""))
 client.set_operator(operator_id, operator_key)
 
 # Query account balance
-balance = CryptoGetAccountBalanceQuery(account_id=operator_id).execute(client)
+balance = MirrorNodeAccountBalanceQuery(account_id=operator_id).execute(client)
 print(f"Balance: {balance.hbars} HBAR")
 ```
 

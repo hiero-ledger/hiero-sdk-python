@@ -181,7 +181,7 @@ You can use custom types whenever you’ve defined your own classes.
 ### Example 1
 ```python
 from dataclasses import dataclass
-from hiero_sdk import CryptoGetAccountBalanceQuery
+from hiero_sdk import MirrorNodeAccountBalanceQuery
 
 
 @dataclass
@@ -195,7 +195,7 @@ def query_hbar_balance(account: AccountId) -> None:
     """
     Fetch and print the Hbar balance for the given AccountId.
     """
-    balance = CryptoGetAccountBalanceQuery(account)
+    balance = MirrorNodeAccountBalanceQuery(account)
     print(f"Your Hbar balance is: {balance.hbars}")
 
 
@@ -210,20 +210,20 @@ query_hbar_balance function takes account as an argument, which is of custom typ
 ```python
 from dataclasses import dataclass
 from hiero_sdk import AccountId
-from hiero_sdk import CryptoGetAccountBalanceQuery
+from hiero_sdk import MirrorNodeAccountBalanceQuery
 
 
-def build_balance_query(account: AccountId) -> CryptoGetAccountBalanceQuery:
+def build_balance_query(account: AccountId) -> MirrorNodeAccountBalanceQuery:
     """
-    Construct and return a CryptoGetAccountBalanceQuery for the given account.
+    Construct and return a MirrorNodeAccountBalanceQuery for the given account.
 
     Args:
         account (AccountId): The Hedera account identifier.
 
     Returns:
-        CryptoGetAccountBalanceQuery: A query object you can execute to fetch the balance.
+        MirrorNodeAccountBalanceQuery: A query object you can execute to fetch the balance.
     """
-    return CryptoGetAccountBalanceQuery(account)
+    return MirrorNodeAccountBalanceQuery(account)
 
 
 if __name__ == "__main__":

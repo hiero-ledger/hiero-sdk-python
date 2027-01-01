@@ -99,7 +99,6 @@ from .nodes.registered_node_update_transaction import RegisteredNodeUpdateTransa
 from .prng_transaction import PrngTransaction
 
 # Queries
-from .query.account_balance_query import CryptoGetAccountBalanceQuery
 from .query.account_info_query import AccountInfoQuery
 from .query.fee_estimate_query import FeeEstimateQuery
 from .query.mirror_node_account_balance_query import MirrorNodeAccountBalanceQuery
@@ -270,7 +269,6 @@ __all__ = [
     "TopicMessageQuery",
     "TransactionGetReceiptQuery",
     "TransactionRecordQuery",
-    "CryptoGetAccountBalanceQuery",
     "TokenNftInfoQuery",
     "TokenInfoQuery",
     "AccountInfoQuery",
