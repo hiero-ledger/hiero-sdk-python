@@ -64,6 +64,13 @@ jobs:
       - name: Generate Proto Files
         run: uv run generate_proto.py
 
+      - name: Check response_code.py is up to date
+        run: |
+          git diff --exit-code src/hiero_sdk_python/response_code.py || {
+            echo "::error::response_code.py is stale; run 'uv run python generate_proto.py' and commit the result"
+            exit 1
+          }
+
       - name: Run unit tests
         id: unit
         continue-on-error: true
