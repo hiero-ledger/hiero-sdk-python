@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from hiero_sdk_python.account.account_id import AccountId
 from hiero_sdk_python.channels import _Channel
 from hiero_sdk_python.executable import _Method
@@ -11,6 +13,7 @@ from hiero_sdk_python.hapi.services.crypto_delete_allowance_pb2 import (
 from hiero_sdk_python.hapi.services.schedulable_transaction_body_pb2 import (
     SchedulableTransactionBody,
 )
+from hiero_sdk_python.hapi.services.transaction_pb2 import TransactionBody
 from hiero_sdk_python.hbar import Hbar
 from hiero_sdk_python.tokens.nft_id import NftId
 from hiero_sdk_python.tokens.token_nft_allowance import TokenNftAllowance
@@ -131,3 +134,27 @@ class AccountAllowanceDeleteTransaction(Transaction):
             _Method: An object containing the transaction function to delete allowances.
         """
         return _Method(transaction_func=channel.crypto.deleteAllowances, query_func=None)
+
+    @classmethod
+    def _from_protobuf(cls, transaction_body: TransactionBody) -> AccountAllowanceDeleteTransaction:
+        """
+        Restore an AccountAllowanceDeleteTransaction from a TransactionBody protobuf.
+
+        Inverse of ``_build_proto_body``. The NFT wipe list is restored via ``_from_wipe_proto``.
+
+        Args:
+            transaction_body (TransactionBody): Parsed TransactionBody protobuf.
+
+        Returns:
+            AccountAllowanceDeleteTransaction: The same instance with type-specific fields restored.
+        """
+        transaction = super()._from_protobuf(transaction_body)
+
+        if transaction_body.HasField("cryptoDeleteAllowance"):
+            body = transaction_body.cryptoDeleteAllowance
+
+            transaction.nft_wipe = [
+                replace(TokenNftAllowance._from_wipe_proto(a), approved_for_all=False) for a in body.nftAllowances
+            ]
+
+        return transaction
