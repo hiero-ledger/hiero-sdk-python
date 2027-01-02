@@ -89,6 +89,7 @@ You can choose either syntax or even mix both styles in your projects.
   - [Create a Batch Transaction](#create-a-batch-transaction)
 - [Miscellaneous Queries](#miscellaneous-queries)
   - [Querying Transaction Record](#querying-transaction-record)
+  - [Querying Network Version Info](#querying-network-version-info)
 - [Miscellaneous Transactions](#miscellaneous-transactions)
   - [Transaction Bytes Serialization](#transaction-bytes-serialization)
   - [PRNG Transaction](#prng-transaction)
@@ -2257,6 +2258,26 @@ print(f"Transaction Fee: {record.transaction_fee}")
 print(f"Transaction Hash: {record.transaction_hash}")
 print(f"Transaction Memo: {record.transaction_memo}")
 print(f"Transaction Account ID: {record.receipt.account_id}")
+```
+
+### Querying Network Version Info
+
+See [network_version_info_query.py](../../examples/query/network_version_info_query.py) for a complete runnable script.
+
+#### Pythonic Syntax:
+```python
+info = NetworkVersionInfoQuery().execute(client)
+
+print(f"HAPI protobuf version: {info.protobuf_version}")
+print(f"Hiero services version: {info.services_version}")
+```
+
+#### Method Chaining:
+```python
+info = NetworkVersionInfoQuery().set_max_query_payment(Hbar(1)).execute(client)
+
+print(f"HAPI protobuf version: {info.protobuf_version}")
+print(f"Hiero services version: {info.services_version}")
 ```
 
 ## Miscellaneous Transactions

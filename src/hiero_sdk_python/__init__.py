@@ -87,6 +87,10 @@ from .hbar_unit import HbarUnit
 from .logger.log_level import LogLevel
 from .logger.logger import Logger
 
+# Network
+from .network.network_version_info import NetworkVersionInfo
+from .network.semantic_version import SemanticVersion
+
 # Nodes
 from .nodes.node_create_transaction import NodeCreateTransaction
 from .nodes.node_delete_transaction import NodeDeleteTransaction
@@ -107,6 +111,7 @@ from .query.mirror_node_contract_call_query import MirrorNodeContractCallQuery
 from .query.mirror_node_contract_estimate_gas_query import MirrorNodeContractEstimateGasQuery
 from .query.mirror_node_contract_query import MirrorNodeContractQuery
 from .query.mirror_node_token_balance_query import MirrorNodeTokenBalanceQuery
+from .query.network_version_info_query import NetworkVersionInfoQuery
 from .query.token_info_query import TokenInfoQuery
 from .query.token_nft_info_query import TokenNftInfoQuery
 from .query.topic_info_query import TopicInfoQuery
@@ -274,6 +279,7 @@ __all__ = [
     "TokenNftInfoQuery",
     "TokenInfoQuery",
     "AccountInfoQuery",
+    "NetworkVersionInfoQuery",
     "MirrorNodeAccountBalanceQuery",
     "MirrorNodeTokenBalanceQuery",
     "MirrorNodeContractQuery",
@@ -338,6 +344,9 @@ __all__ = [
     "ScheduleInfo",
     "ScheduleSignTransaction",
     "ScheduleDeleteTransaction",
+    # Network
+    "NetworkVersionInfo",
+    "SemanticVersion",
     # Nodes
     "NodeCreateTransaction",
     "NodeUpdateTransaction",
